@@ -1,6 +1,6 @@
 # 主题包
 
-为 `xiaomi-freeguy-home` 分支制作的五套外置主题。每套带 16 个应用卡片和配套的时钟 / 顶栏样式，有壁纸的主题同时带壁纸。应用名称、启动动作、隐藏列表和程序坞顺序沿用电视原有配置。
+为 `xiaomi-freeguy-home` 分支提供六套可切换的外置主题。前五套各有 16 张应用卡片，玻璃画廊使用应用自带的横幅或图标。应用名称、启动动作、隐藏列表和程序坞顺序沿用电视原有配置。
 
 | 主题 | 目录 / ID | 视觉 |
 | --- | --- | --- |
@@ -9,6 +9,9 @@
 | 奥德赛 · 王国之旅 | `mario-odyssey` | 8 张王国壁纸每分钟按顺序淡入，王国名、王国硬币和程序坞托盘色随壁纸切换；游戏 HUD 顶栏，Fredoka 圆体时钟；16 张角色卡片 |
 | 柔光 · 电视卡片 | `soft-glow` | 黑色背景、默认顶栏、无壁纸；16 张柔和渐变卡片，即原来的 soft 预设 |
 | 黑神话 · 八十一难 | `black-myth-wukong` | 水墨山景、朱砂红日与悟空背影；16 张暖灰宣纸成就印章卡片，暖墨褐程序坞 |
+| 玻璃画廊 | `glass-gallery` | 七位半透明程序坞，深青、蓝紫、琥珀三张抽象光影壁纸每 30 分钟顺序切换 |
+
+玻璃画廊移植自上游 v3.5。三张壁纸由 ADOCR 用程序绘制，按 CC0 发布，已随包附带。导入后可在桌面主题列表中与奥德赛来回切换。[上游作品与授权](https://github.com/Gathin23/cleanyourtv/blob/v3.5.0/themes/glass-gallery/CREDITS.md)
 
 在电视首页打开 **设置 → 简洁桌面设置 → 主题**，用方向键选择并确认。按 Back 或 Home 返回即可应用。列表第一项「原版主题」是 APK 内置的原始外观：默认细字顶栏、应用自带的横幅或图标、没有壁纸，可随时选回。奥德赛和柔光已移出 APK，只能通过主题包使用。主题切换不会改动已经保存的应用顺序、列数、程序坞下方行数和动画偏好。主动选择“跟随主题”才恢复主题默认值；固定壁纸选择仍随主题重置。
 
@@ -25,12 +28,14 @@ python3 tools/theme_pack.py pack theme-packs/zelda-wilds dist/zelda-wilds-v3.zip
 python3 tools/theme_pack.py pack theme-packs/mario-odyssey dist/mario-odyssey-v1.zip
 python3 tools/theme_pack.py pack theme-packs/soft-glow dist/soft-glow-v1.zip
 python3 tools/theme_pack.py pack theme-packs/black-myth-wukong dist/black-myth-wukong-v3.zip
+python3 tools/theme_pack.py pack theme-packs/glass-gallery dist/glass-gallery-v1.zip
 
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/animal-crossing-v2.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/zelda-wilds-v3.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/mario-odyssey-v1.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/soft-glow-v1.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/black-myth-wukong-v3.zip --package com.ts.launcher
+TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/glass-gallery-v1.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py list --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py activate mario-odyssey --package com.ts.launcher
 ```

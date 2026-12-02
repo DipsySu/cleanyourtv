@@ -1,0 +1,22 @@
+{
+  "header_style": "default",
+  "background_color": "#000000",
+  "wallpaper": true,
+  "wallpaper_rotation_minutes": 30,
+  "wallpaper_order": "sequential",
+  "wallpaper_dim": 20,
+  "wallpaper_true_color": false,
+  "wallpaper_tints": {
+    "01-tidal.jpg": "#284553",
+    "02-violet.jpg": "#3C3656",
+    "03-amber.jpg": "#4A3745"
+  },
+  "columns": 7,
+  "dock_columns": 7,
+  "rows_below_dock": 0,
+  "dock_row": true,
+  "dock_even_padding": true,
+  "dock_title": false,
+  "ambient_glow": false,
+  "cinematic_home": false
+}
