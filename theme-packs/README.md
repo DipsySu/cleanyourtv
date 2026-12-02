@@ -1,6 +1,6 @@
 # 主题包
 
-为 `xiaomi-freeguy-home` 分支提供六套可切换的外置主题。前五套各有 16 张应用卡片，玻璃画廊使用应用自带的横幅或图标。应用名称、启动动作、隐藏列表和程序坞顺序沿用电视原有配置。
+为 `xiaomi-freeguy-home` 分支提供七套可切换的外置主题。玻璃画廊使用应用自带的横幅或图标，其余六套各有 16 张应用卡片。应用名称、启动动作、隐藏列表和程序坞顺序沿用电视原有配置。
 
 | 主题 | 目录 / ID | 视觉 |
 | --- | --- | --- |
@@ -10,6 +10,7 @@
 | 柔光 · 电视卡片 | `soft-glow` | 黑色背景、默认顶栏、无壁纸；16 张柔和渐变卡片，即原来的 soft 预设 |
 | 黑神话 · 八十一难 | `black-myth-wukong` | 水墨山景、朱砂红日与悟空背影；16 张暖灰宣纸成就印章卡片，暖墨褐程序坞 |
 | 玻璃画廊 | `glass-gallery` | 七位半透明程序坞，深青、蓝紫、琥珀三张抽象光影壁纸每 30 分钟顺序切换 |
+| 奥德赛 · 玻璃王国 | `mario-odyssey-glass` | 奥德赛 v5 的九张壁纸、硬币和角色卡片，搭配六位深色半透明程序坞。底栏随王国换色，边距与卡片间隔对齐，焦点移动时背景保持原色 |
 
 玻璃画廊移植自上游 v3.5。三张壁纸由 ADOCR 用程序绘制，按 CC0 发布，已随包附带。导入后可在桌面主题列表中与奥德赛来回切换。[上游作品与授权](https://github.com/Gathin23/cleanyourtv/blob/v3.5.0/themes/glass-gallery/CREDITS.md)
 
@@ -29,6 +30,7 @@ python3 tools/theme_pack.py pack theme-packs/mario-odyssey dist/mario-odyssey-v1
 python3 tools/theme_pack.py pack theme-packs/soft-glow dist/soft-glow-v1.zip
 python3 tools/theme_pack.py pack theme-packs/black-myth-wukong dist/black-myth-wukong-v3.zip
 python3 tools/theme_pack.py pack theme-packs/glass-gallery dist/glass-gallery-v1.zip
+python3 tools/theme_pack.py pack theme-packs/mario-odyssey-glass dist/mario-odyssey-glass-v1.zip
 
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/animal-crossing-v2.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/zelda-wilds-v3.zip --package com.ts.launcher
@@ -36,6 +38,7 @@ TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/mario-odyss
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/soft-glow-v1.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/black-myth-wukong-v3.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/glass-gallery-v1.zip --package com.ts.launcher
+TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py install dist/mario-odyssey-glass-v1.zip --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py list --package com.ts.launcher
 TV_HOST=TV_IP tools/venv/bin/python tools/theme_pack.py activate mario-odyssey --package com.ts.launcher
 ```
