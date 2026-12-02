@@ -24,6 +24,8 @@ final class ThemeArtwork {
     private static final int LEGACY_SLATE = 0xFF12272B, LEGACY_JADE = 0xFF1D756A, LEGACY_GOLD = 0xFFD8B86A;
     private static final int ZELDA_TOP = 0xFF4B5C48, ZELDA_BOTTOM = 0xFF304238;
     private static final int ZELDA_EDGE = 0x66D8C18A;
+    private static final int GLASS_TOP = 0x4C2F4B68, GLASS_BOTTOM = 0x7815263B;
+    private static final int GLASS_EDGE = 0xA6ECF7FF;
 
     private ThemeArtwork() {}
 
@@ -32,7 +34,7 @@ final class ThemeArtwork {
      * failures intentionally look like absent artwork. A #N suffix treats the source as a 4x4 atlas and renders its
      * selected cell over the theme's quiet card ground rather than cropping its sprite.
      */
-    static Drawable load(Context context, File directory, String reference, String headerStyle) {
+    static Drawable load(Context context, File directory, String reference, String headerStyle, boolean glassDock) {
         ThemeArtReference.Value value = ThemeArtReference.parse(reference);
         if (value == null || directory == null || !directory.isDirectory()) return null;
         File file = new File(directory, value.path);
@@ -61,7 +63,10 @@ final class ThemeArtwork {
             boolean animal = HeaderStyle.ANIMAL_CROSSING.equals(headerStyle);
             boolean zelda = HeaderStyle.ZELDA.equals(headerStyle);
             boolean fit = !ThemeArtReference.fullBleed(value, bitmap.hasAlpha());
-            return new CardArtwork(bitmap, fit, animal, zelda);
+            // Glass theme exports carry only a transparent character layer. The drawable below paints its own
+            // translucent ground, so the wallpaper and the dock's frosted tray stay visible under every card.
+            boolean glass = glassSource(value, bitmap.hasAlpha(), glassDock);
+            return new CardArtwork(bitmap, fit, animal, zelda, glass);
         } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
             return null;
         }
@@ -75,6 +80,16 @@ final class ThemeArtwork {
         if (!(drawable instanceof CardArtwork)) return null;
         CardArtwork card = (CardArtwork) drawable;
         return card.fit ? null : card.bitmap;
+    }
+
+    /** True only for a transparent full-card theme layer whose ground belongs to the glass drawable. */
+    static boolean isGlassCard(Drawable drawable) {
+        return drawable instanceof CardArtwork && ((CardArtwork) drawable).glass;
+    }
+
+    /** Glass cards only accept their own complete transparent character layer, never an atlas or a crop. */
+    static boolean glassSource(ThemeArtReference.Value value, boolean hasAlpha, boolean glassDock) {
+        return glassDock && hasAlpha && value != null && value.cell < 0 && !value.hasRegion();
     }
 
     /**
@@ -102,7 +117,7 @@ final class ThemeArtwork {
     /** A static themed ground means transparent sprites never inherit black bars or an app icon. */
     private static final class CardArtwork extends Drawable {
         private final Bitmap bitmap;
-        private final boolean fit, animal, zelda;
+        private final boolean fit, animal, zelda, glass;
         private final Paint ground = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint grain = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint art = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -111,9 +126,10 @@ final class ThemeArtwork {
         private final RectF innerEdge = new RectF();
         private int alpha = 255;
         private LinearGradient zeldaGround;
+        private LinearGradient glassGround, glassSheen;
 
-        CardArtwork(Bitmap bitmap, boolean fit, boolean animal, boolean zelda) {
-            this.bitmap = bitmap; this.fit = fit; this.animal = animal; this.zelda = zelda;
+        CardArtwork(Bitmap bitmap, boolean fit, boolean animal, boolean zelda, boolean glass) {
+            this.bitmap = bitmap; this.fit = fit; this.animal = animal; this.zelda = zelda; this.glass = glass;
             source = new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
         }
 
@@ -124,6 +140,15 @@ final class ThemeArtwork {
             } else {
                 zeldaGround = null;
             }
+            if (glass && bounds.width() > 0 && bounds.height() > 0) {
+                glassGround = new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                        GLASS_TOP, GLASS_BOTTOM, Shader.TileMode.CLAMP);
+                glassSheen = new LinearGradient(bounds.left, bounds.top, bounds.left, bounds.top + bounds.height() * .48f,
+                        0x54FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+            } else {
+                glassGround = null;
+                glassSheen = null;
+            }
         }
 
         @Override public void draw(Canvas canvas) {
@@ -132,7 +157,8 @@ final class ThemeArtwork {
             if (fit) drawGround(canvas, b);
             float width = b.width(), height = b.height();
             if (width <= 0 || height <= 0) return;
-            float scale = fit ? Math.min(width * .9f / source.width(), height * .9f / source.height())
+            float scale = fit ? (glass ? Math.min(width / source.width(), height / source.height())
+                    : Math.min(width * .9f / source.width(), height * .9f / source.height()))
                     : Math.max(width / source.width(), height / source.height());
             float w = source.width() * scale, h = source.height() * scale;
             destination.set(b.centerX() - w / 2, b.centerY() - h / 2, b.centerX() + w / 2, b.centerY() + h / 2);
@@ -142,6 +168,10 @@ final class ThemeArtwork {
         }
 
         private void drawGround(Canvas canvas, Rect b) {
+            if (glass) {
+                drawGlassGround(canvas, b);
+                return;
+            }
             ground.setStyle(Paint.Style.FILL);
             ground.setShader(null);
             ground.setColor(animal ? ANIMAL_WOOD : LEGACY_SLATE);
@@ -176,6 +206,25 @@ final class ThemeArtwork {
                 x = b.right - b.width() * .07f; y = b.bottom - b.height() * .16f;
                 canvas.drawLine(x, y, x - s, y, grain); canvas.drawLine(x, y, x, y - s, grain);
             }
+        }
+
+        /** Bright enough to separate the cards at TV distance while still revealing the frosted dock behind them. */
+        private void drawGlassGround(Canvas canvas, Rect b) {
+            if (glassGround == null || glassSheen == null) onBoundsChange(b);
+            ground.setStyle(Paint.Style.FILL);
+            ground.setShader(glassGround);
+            ground.setAlpha(alpha);
+            canvas.drawRect(b, ground);
+            ground.setShader(glassSheen);
+            ground.setAlpha(alpha);
+            canvas.drawRect(b, ground);
+            float inset = Math.max(1.5f, b.height() * .024f);
+            innerEdge.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
+            grain.setStyle(Paint.Style.STROKE);
+            grain.setStrokeWidth(Math.max(1f, b.height() / 88f));
+            grain.setColor(GLASS_EDGE);
+            setAlpha(grain, GLASS_EDGE);
+            canvas.drawRoundRect(innerEdge, b.height() * .09f, b.height() * .09f, grain);
         }
 
         private void setAlpha(Paint paint, int sourceColor) { paint.setAlpha(((sourceColor >>> 24) & 0xff) * alpha / 255); }

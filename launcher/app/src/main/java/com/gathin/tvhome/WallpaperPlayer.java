@@ -64,6 +64,11 @@ final class WallpaperPlayer {
     /** config wallpaper_true_color: ARGB_8888 instead of RGB_565. */
     private final Bitmap.Config bitmapConfig;
     private final int height;
+    /** The dock asks for these tiny bitmaps only when a glass theme is active. */
+    private final boolean frostedDock;
+    private Bitmap frostedCurrent;
+    private Bitmap frostedIncoming;
+    private float frostedProgress = 1f;
     private boolean active;
     private boolean closed;
     private boolean loading;
@@ -78,6 +83,7 @@ final class WallpaperPlayer {
         files = new ArrayList<>(config.wallpapers);
         interval = config.wallpaperRotationMinutes * 60_000L;
         bitmapConfig = config.wallpaperTrueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
+        frostedDock = config.dockGlass && config.dockRow;
         order = config.wallpaperOrder;
         preferences = context.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE);
         // Playback state belongs to one collection. Changing the collection starts from its first
@@ -152,6 +158,7 @@ final class WallpaperPlayer {
             Bitmap bitmap = decode(first);
             if (bitmap != null) {
                 image.setImageBitmap(bitmap);
+                frostedCurrent = frost(bitmap);
                 displayed = first.getName();
                 if (!displayed.equals(previous)) {
                     preferences.edit().putString("image", displayed)
@@ -179,12 +186,29 @@ final class WallpaperPlayer {
         active = false;
         closed = true;
         land();
+        frostedCurrent = null;
+        frostedIncoming = null;
         decoder.shutdownNow();
     }
 
     /** The filename of the picture on screen ("01-cap.jpg"), or "" when none is shown. */
     String displayed() {
         return displayed;
+    }
+
+    /** Tiny blurred copy of the settled wallpaper for the glass dock, or null when this theme does not use one. */
+    Bitmap frostedCurrent() {
+        return frostedCurrent;
+    }
+
+    /** Tiny blurred copy of the wallpaper fading in for the glass dock, or null while none is incoming. */
+    Bitmap frostedIncoming() {
+        return frostedIncoming;
+    }
+
+    /** The incoming frosted wallpaper's visible fraction, in the same clock as the full wallpaper fade. */
+    float frostedProgress() {
+        return frostedProgress;
     }
 
     /**
@@ -222,6 +246,7 @@ final class WallpaperPlayer {
         loading = true;
         decoder.execute(() -> {
             Bitmap bitmap = decode(next);
+            Bitmap frosted = frost(bitmap);
             // Starts the texture upload on the RenderThread now, so the fade's first frame doesn't wait for it.
             if (bitmap != null) bitmap.prepareToDraw();
             root.post(() -> {
@@ -244,7 +269,7 @@ final class WallpaperPlayer {
                 // picture. In particular, ObjectAnimator may issue its first frame synchronously from start().
                 long fade = canFade() ? fadeMs : 0;
                 if (onChange != null) onChange.onWallpaperChanged(fade);
-                show(bitmap, fade > 0);
+                show(bitmap, frosted, fade > 0);
             });
         });
     }
@@ -258,14 +283,17 @@ final class WallpaperPlayer {
         return incoming != null && image.getDrawable() != null && ValueAnimator.areAnimatorsEnabled();
     }
 
-    private void show(Bitmap bitmap, boolean fade) {
+    private void show(Bitmap bitmap, Bitmap frosted, boolean fade) {
         if (!fade) {
             image.setImageBitmap(bitmap);
+            frostedCurrent = frosted;
+            frostedIncoming = null;
             dispatchProgress(1f);
             return;
         }
         incoming.setAlpha(0f);
         incoming.setImageBitmap(bitmap);
+        frostedIncoming = frosted;
         incoming.setVisibility(View.VISIBLE);
         dispatchProgress(0f);
         fader.start();
@@ -294,10 +322,78 @@ final class WallpaperPlayer {
         if (picture != null) image.setImageBitmap(picture);
         incoming.setImageDrawable(null);
         incoming.setVisibility(View.INVISIBLE);
+        frostedCurrent = frostedIncoming;
+        frostedIncoming = null;
     }
 
     private void dispatchProgress(float progress) {
-        if (onProgress != null) onProgress.onWallpaperProgress(Math.max(0f, Math.min(1f, progress)));
+        frostedProgress = Math.max(0f, Math.min(1f, progress));
+        if (onProgress != null) onProgress.onWallpaperProgress(frostedProgress);
+    }
+
+    private Bitmap frost(Bitmap source) {
+        if (!frostedDock || source == null || source.isRecycled()) return null;
+        Bitmap current = source;
+        boolean ownsCurrent = false;
+        try {
+            int longest = Math.max(source.getWidth(), source.getHeight());
+            if (longest <= 0) return null;
+            int targetWidth = Math.max(1, Math.round(source.getWidth() * 80f / longest));
+            int targetHeight = Math.max(1, Math.round(source.getHeight() * 80f / longest));
+            while (current.getWidth() > targetWidth || current.getHeight() > targetHeight) {
+                int width = Math.max(targetWidth, current.getWidth() / 2);
+                int height = Math.max(targetHeight, current.getHeight() / 2);
+                Bitmap next = Bitmap.createScaledBitmap(current, width, height, true);
+                if (ownsCurrent) current.recycle();
+                current = next;
+                ownsCurrent = true;
+            }
+            return blur(current);
+        } catch (OutOfMemoryError | RuntimeException ignored) {
+            return null;
+        } finally {
+            if (ownsCurrent) recycle(current);
+        }
+    }
+
+    /** A two-pass box blur on at most 80 pixels along the long edge. */
+    private static Bitmap blur(Bitmap source) {
+        int width = source.getWidth(), height = source.getHeight();
+        int count = width * height;
+        int[] pixels = new int[count];
+        int[] horizontal = new int[count];
+        source.getPixels(pixels, 0, width, 0, 0, width, height);
+        final int radius = 3;
+        for (int y = 0; y < height; y++) {
+            blurLine(pixels, horizontal, y * width, width, 1, radius);
+        }
+        int[] result = new int[count];
+        for (int x = 0; x < width; x++) blurLine(horizontal, result, x, height, width, radius);
+        Bitmap output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        output.setPixels(result, 0, width, 0, 0, width, height);
+        return output;
+    }
+
+    /** Blurs one horizontal or vertical line. {@code step} is 1 for rows and the bitmap width for columns. */
+    private static void blurLine(int[] source, int[] target, int start, int count, int step, int radius) {
+        for (int offset = 0; offset < count; offset++) {
+            int first = Math.max(0, offset - radius), last = Math.min(count - 1, offset + radius);
+            int alpha = 0, red = 0, green = 0, blue = 0;
+            for (int sample = first; sample <= last; sample++) {
+                int value = source[start + sample * step];
+                alpha += value >>> 24;
+                red += value >> 16 & 0xFF;
+                green += value >> 8 & 0xFF;
+                blue += value & 0xFF;
+            }
+            int samples = last - first + 1;
+            target[start + offset * step] = (alpha / samples << 24) | (red / samples << 16)
+                    | (green / samples << 8) | blue / samples;
+        }
+    }
+
+    private static void recycle(Bitmap bitmap) {
+        if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
     }
 
     /** Names plus sizes: enough to notice a different collection without hashing every image. */

@@ -44,6 +44,12 @@ Both become the Android variation setting `'wght' 700, 'wdth' 120`, in the order
 
 A package has no room for a licence file, so ship only fonts whose licence allows redistribution, and keep the licence text beside the source folder. The Odyssey package's Fredoka font is under the SIL Open Font License, which is kept in `theme-packs/FONT-LICENSE-FREDOKA-OFL.txt`. Its copyright and licence notices are also stored in the font's own name table.
 
+## Frosted dock
+
+Set `"dock_glass": true` with `"dock_row": true` to draw a frosted copy of the current wallpaper inside the dock. The launcher prepares a small texture when it loads each wallpaper and blends the textures during rotation. When no wallpaper is available, the dock uses its configured tint.
+
+A standalone transparent banner can supply a character layer for a glass card. The launcher draws the glass behind the character. Opaque banners and cropped atlas entries keep their existing appearance.
+
 ## Wallpaper coins
 
 With the `odyssey` header style, a coin sits before the clock and changes with the wallpaper on screen. `wallpaper_coins` maps a wallpaper file name to an icon in the package. It uses the same object or array forms as the banners:

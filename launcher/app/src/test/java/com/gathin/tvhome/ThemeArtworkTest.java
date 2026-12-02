@@ -5,6 +5,8 @@ import android.graphics.PixelFormat;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class ThemeArtworkTest {
     @Test public void aFullBleedCardIsOpaqueSoTheTileBackgroundUnderItIsDropped() {
@@ -17,5 +19,16 @@ public class ThemeArtworkTest {
         assertEquals(PixelFormat.TRANSLUCENT, ThemeArtwork.opacity(true, 255));
         assertEquals(PixelFormat.TRANSLUCENT, ThemeArtwork.opacity(false, 254));
         assertEquals(PixelFormat.TRANSLUCENT, ThemeArtwork.opacity(true, 0));
+    }
+
+    @Test public void glassModeAcceptsOnlyACompleteTransparentBanner() {
+        ThemeArtReference.Value complete = ThemeArtReference.parse("banners/character.webp");
+        ThemeArtReference.Value atlas = ThemeArtReference.parse("banners/atlas.webp#0");
+        ThemeArtReference.Value region = ThemeArtReference.parse("banners/character.webp#0,0,200,100");
+        assertTrue(ThemeArtwork.glassSource(complete, true, true));
+        assertFalse(ThemeArtwork.glassSource(complete, true, false));
+        assertFalse(ThemeArtwork.glassSource(complete, false, true));
+        assertFalse(ThemeArtwork.glassSource(atlas, true, true));
+        assertFalse(ThemeArtwork.glassSource(region, true, true));
     }
 }

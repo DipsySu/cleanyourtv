@@ -150,6 +150,8 @@ final class Config {
     final Map<String, String> wallpaperTints;
     /** Equal padding around dock tiles, opt-in so existing themes retain their spacing. */
     final boolean dockEvenPadding;
+    /** Draw a frosted wallpaper sample behind the dock and translucent theme banners. */
+    final boolean dockGlass;
     /** Resolved asset root; imported themes live outside the APK in the private theme library. */
     final File themeDirectory;
     /**
@@ -176,7 +178,7 @@ final class Config {
                    Festival festival, int[] inputKeycodes, List<String> appKeys,
                    List<RaceWeekend.Race> raceCalendar, boolean cinematicHome, boolean ambientGlow, int homeIdleClockMinutes,
                    String headerStyle, Map<String, String> wallpaperNames, Map<String, String> wallpaperCoins,
-                   Map<String, String> wallpaperTints, boolean dockEvenPadding, File themeDirectory,
+                   Map<String, String> wallpaperTints, boolean dockEvenPadding, boolean dockGlass, File themeDirectory,
                    String themeIdentity, long themeRevision, String clockFont, String clockFontAxes) {
         this.inputKeycodes = inputKeycodes;
         this.appKeys = Collections.unmodifiableList(appKeys);
@@ -234,6 +236,7 @@ final class Config {
         this.wallpaperCoins = Collections.unmodifiableMap(wallpaperCoins);
         this.wallpaperTints = Collections.unmodifiableMap(wallpaperTints);
         this.dockEvenPadding = dockEvenPadding;
+        this.dockGlass = dockGlass;
         this.themeDirectory = themeDirectory;
         this.themeIdentity = themeIdentity;
         this.themeRevision = themeRevision;
@@ -431,7 +434,8 @@ final class Config {
                 // An unknown style is the default one, whichever layer named it.
                 HeaderStyle.parse(headerStyle), packageMap(wallpaperNames),
                 // Checked where they are looked up (HeaderStyle.coin, DockTint.of): a bad entry is no coin or tint.
-                packageMap(wallpaperCoins), packageMap(wallpaperTints), dockEvenPadding, dir, themeIdentity, theme.revision,
+                packageMap(wallpaperCoins), packageMap(wallpaperTints), dockEvenPadding,
+                json != null && bool(json, "dock_glass", false), dir, themeIdentity, theme.revision,
                 // Checked again where the file is opened (ThemeTypeface.load): a bad path or file is no font.
                 ThemeFont.path(clockFont), axesOrDefault(clockFontAxes));
     }

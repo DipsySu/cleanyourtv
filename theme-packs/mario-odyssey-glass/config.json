@@ -61,6 +61,7 @@
   "dock_row": true,
   "dock_title": false,
   "dock_even_padding": true,
+  "dock_glass": true,
   "ambient_glow": false,
   "cinematic_home": false,
   "sky_intensity": 0,

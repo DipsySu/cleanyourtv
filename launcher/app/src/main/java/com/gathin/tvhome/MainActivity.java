@@ -510,7 +510,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         if (dockRow) {
             dockDecoration = new DockDecoration(DOCK_COLUMNS, density, cinematic, cfg.alwaysShowNames,
-                    cfg.dockEvenPadding);
+                    cfg.dockEvenPadding, cfg.dockGlass ? wallpaperPlayer : null, root);
             dockDecoration.setTint(DockTint.of(wallpaperTints, wallpaperPlayer.displayed()));
             grid.addItemDecoration(dockDecoration);
         }
