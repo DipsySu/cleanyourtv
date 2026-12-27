@@ -1,0 +1,17 @@
+Use case: stylized-concept
+Asset type: 16:9 TV launcher wallpaper
+Input images: Image 1 is only a reference for physical artisan miniature materials, macro scale, polish and lighting. Do not copy its castle, bridge, mushroom houses, composition, sky or colour palette.
+Primary request: a fresh, unmistakable Sand Kingdom miniature world inspired by a colorful desert fantasy, no characters.
+Scene/backdrop: a full-bleed wide miniature toy landscape made of hand-painted resin, velvety sand flocking, glazed ceramic and fine little joinery. At center and middle distance, a dense bright Mexican-inspired hilltop town of stacked flat-roofed coral, turquoise, sunflower-yellow and cobalt buildings around a little blue ceramic fountain and tiled steps. Beyond it, sculpted crimson-red dunes flow to both edges, with patterned clay pots, small cacti, a few palm silhouettes and tiny market awnings. A monumental inverted pyramid floats above the town in the far middle-right, visibly hovering with a soft shadow on the dunes. Strong warm late-afternoon gold key light, red sand turning rose in shadow, a clear turquoise sky fading to peach near the horizon.
+Composition/framing: slightly elevated three-quarter macro photo looking across the model. Landmark town fills the center between 21% and 67% image height, sky stays quietly open in both upper corners. Keep the bottom 28% as a broad low-contrast softly defocused calm expanse of red sand, without any hero landmark, for a future television dock.
+Style/medium: premium Japanese artisan collectible miniature playset, physical handcrafted objects, tangible small scale, cinematic product photography.
+Constraints: full scene flows beyond all edges. No people, no characters, no text, no letters, no logos, no interface, no watermark, no visible table, no plinth, no cutaway, no outer base.
+
+
+Reframing pass (using the first composition):
+Use case: precise-object-edit
+Asset type: 16:9 TV launcher wallpaper
+Input image: edit target. Preserve the entire toy-world art direction, miniature macro construction, saturated warm palette, red sand, hand-painted colorful town, blue tiled fountain, turquoise sky, cacti, palms, ceramic texture, and the quiet blurred red-sand foreground.
+Primary request: recompose the floating inverted pyramid only so it works beneath top-right TV controls.
+Change: move the floating inverted pyramid much lower and slightly farther into the middle distance. Its top edge must sit at about 30% of total image height. Its bottom point must sit at about 54% of total image height. It floats visibly in clear air above the distant dunes, stays separate from all houses and does not overlap the town. Its whole silhouette should be within the image's middle-right area, around 62–79% image width. Keep the entire upper-right 20% of the image quiet open turquoise sky. Preserve the town and fountain in their existing center-left position and visual scale.
+Constraints: no new characters, no text, no UI, no logo, no watermark.

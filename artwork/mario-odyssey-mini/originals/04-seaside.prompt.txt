@@ -1,0 +1,20 @@
+Use case: stylized-concept
+Asset type: 16:9 TV launcher wallpaper, part of a handmade miniature toy kingdom collection.
+Input image: the reference was used only for handcrafted miniature material, glazing, resin water, lighting and depth of field. Its castle, bridge and mushroom composition were excluded.
+Primary request: an exquisite Seaside Kingdom playset, viewed across a bright miniature coast.
+Scene: an enormous straight-sided clear goblet tower slightly right of center, filled with luminous turquoise water, with etched scrollwork, warm gold baroque pedestal, and curved fountain streams flowing into a mint-and-aqua resin sea. Layered honey sandstone sea cliffs, small white stucco houses with rounded blue roofs, miniature stairs, palms and coastal paths frame it.
+Composition: landmark strip at 21–67% of the canvas. Keep the upper corners quiet blue sky. Keep the lower 28% a soft, calm, empty turquoise-water foreground for the television dock.
+Style: macro photograph of an artisan Japanese collectible miniature, hand-painted resin, polished glass, satin ceramic, sculpted weathered sandstone, tactile tiny bevels and joinery. Elevated 3/4 view, focused middle ground, near foreground softly defocused.
+Lighting: clear late-morning sun from the left, glowing caustics, peach gold highlights and cyan shadows.
+Constraints: full bleed with no base, room, table, cutaway, frame or dome. No people, characters, text, UI, logos, watermark or icons.
+
+
+Reframing pass (using the first composition):
+Use case: stylized-concept
+Asset type: 16:9 TV launcher wallpaper.
+Input image: a composition reference. Retain the artisan miniature material, clear goblet fountain, warm gold workmanship and toy coast identity, but recompose it for the television header.
+Scene: clear cylindrical turquoise-water goblet, pale-aqua scrollwork, gold fountain pedestal and curved streams feeding a mint resin sea. Warm sandstone cliffs, white houses with cobalt-blue roofs, palms, steps and coast paths frame it.
+Composition: lower the entire tower. Its highest finial is at 24% of image height and centered at x=53%. Leave uninterrupted blue sky free of objects/clouds in safe rectangles x=4–46%, y=3–19% and x=59–94%, y=10–19%. Keep cliffs/houses below y=31%. The lower 28% is calm blurred mint water for the television dock.
+Style: macro photograph of a flawless Japanese artisan collectible miniature, tactile hand-painted resin, polished glass, satin ceramic and honey sandstone. Elevated three-quarter view with crisp middle ground and soft foreground.
+Lighting: clear late-morning sun, watery caustics, peach gold highlights and cyan shadows.
+Constraints: no table, room, base, frame, cutaway, dome, people, characters, text, UI, labels, logos, watermark or icons.

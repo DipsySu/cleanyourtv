@@ -1,0 +1,12 @@
+Use case: stylized-concept
+Asset type: 16:9 TV launcher wallpaper, part of a handmade miniature toy kingdom collection.
+Input image: the reference was used only for handcrafted miniature material, glazing, resin, lighting and depth of field. Its castle, bridge, mushroom houses, crown and composition were excluded.
+Primary request: a Wooded Kingdom playset, viewed across an ancient toy forest.
+Scene: a large rusty vermilion riveted steel lattice tower slightly right of center, wrapped with ivy. Its upper deck supports a circular hanging sky garden with moss and pale yellow blossoms. A miniature cable gondola line crosses the middle distance from the left. A rounded glass conservatory dome, pines, ferns, waterfall, wooden rails and yellow wildflowers create depth.
+Composition: landmarks at 21–67% of the canvas. Keep the upper corners open pale-blue sky. Keep the lower 28% a quiet soft forest-floor foreground for a television dock.
+Style: macro photograph of an artisan Japanese collectible miniature, with hand-painted resin, oxidized tiny steel, satin-painted wood, velvety model moss, translucent conservatory panes and detailed miniature joinery. Elevated three-quarter view, focused middle ground and soft near foreground.
+Lighting: dappled warm gold morning light from upper left, cool pine-green shadow pools, light shafts on the red steel and water droplets.
+Constraints: full bleed with no base, room, table, cutaway, frame or dome. No people, characters, text, UI, logos, watermark or icons.
+
+
+Composition revision (art direction summary): Reframe as a wider landscape and pull the miniature scene back. Position the tip of the red garden tower at the centre between the clock and top buttons. Open up the sky on both sides and keep the cable cars, Victorian greenhouse, morning light, and softly blurred moss foreground.

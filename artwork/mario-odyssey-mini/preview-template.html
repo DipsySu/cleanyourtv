@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>奥德赛 · 掌上王国</title>
+<style>
+@font-face{font-family:Fredoka;src:url(data:font/ttf;base64,__FONT__) format('truetype');font-weight:300 700}
+*{box-sizing:border-box}
+body{background:#101322;color:#fff6df;font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;margin:0}
+main{max-width:1920px;margin:auto}
+header,nav,.tools,.title,.heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,nav{justify-content:space-between;margin:24px 3%}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,2.3vw,38px);letter-spacing:.01em}
+h2{font-size:clamp(19px,1.65vw,32px)}
+p,.hint,#period{color:#abb5ce}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #424d68;border-radius:2em;padding:9px 17px;background:#222942}
+button:hover,button:focus-visible{border-color:#f9c870}
+button[aria-pressed=true]{background:#f4cc81;color:#282038;border-color:#ffde9f}
+#frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
+#screen{position:absolute;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+#wall,#shade,#hud{position:absolute;inset:0;width:100%;height:100%}
+#shade{background:#000}
+#greeting{position:absolute;left:119px;top:35px;color:#ffecad;font-size:26px;font-weight:800;text-shadow:1px 3px 5px #241337}
+#coin{position:absolute;top:98px;left:108px;width:96px;height:96px}
+#clock{position:absolute;top:80px;left:218px;font:700 116px/1.15 Fredoka;font-variation-settings:"wdth" 120;color:#fff;paint-order:stroke fill;-webkit-text-stroke:7px #28163c;text-shadow:0 9px #28163c;letter-spacing:2px}
+.date,.pill{display:flex;align-items:center;border:4px solid #28163b;border-radius:48px;box-shadow:0 7px #28163b;font-size:27px;font-weight:800}
+.date{position:absolute;top:128px;left:616px;background:linear-gradient(#9456c7,#5a2292);padding:6px 23px;color:#fff}
+.buttons{position:absolute;top:121px;right:114px;display:flex;gap:22px}
+.pill{height:74px;gap:16px;padding:0 28px 0 8px;background:linear-gradient(#fffcf0,#f4e6c0);color:#241638}
+.dot{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;border:3px solid #28163b;background:var(--c);color:#fff}
+.dot svg{width:38px;height:38px}
+#tray{position:absolute;left:114px;right:114px;top:766px;height:217px;border:2px solid #eaf7ff91;border-radius:40px;background:linear-gradient(#ffffff58,var(--tint));backdrop-filter:blur(34px);box-shadow:inset 0 2px #fff7,0 13px 28px #060b1833}
+#dock{position:absolute;left:114px;right:114px;top:785px;display:grid;grid-template-columns:repeat(6,1fr)}
+.app{text-align:center}
+.app img{width:241px;height:136px;display:block;margin:auto;border-radius:16px;object-fit:contain;background:linear-gradient(#fff2,#10203755);border:2px solid #eff8ff8c;box-shadow:inset 0 1px #fff8}
+.app:first-child img{outline:2px solid white;transform:scale(1.06);box-shadow:0 0 22px #fff9}
+.app span{font-size:26px;line-height:65px;font-weight:600;color:#fffd;text-shadow:0 2px 5px #172138}
+.app:first-child span{color:white}
+nav strong{font-size:21px}
+#gallery{display:grid;grid-template-columns:repeat(9,1fr);margin:0 3%;gap:10px}
+#gallery button{padding:0 0 7px;border:2px solid #343d58;border-radius:12px;overflow:hidden;font-size:clamp(12px,1vw,18px)}
+#gallery button[aria-pressed=true]{border-color:#f4cc81}
+#gallery img{display:block;width:100%;margin-bottom:6px}
+#assets{padding:2% 3% 3%;background:#101322;container-type:inline-size}
+.heading{margin:1.1em 0 .7em;gap:1em}
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1.1cqw}
+#coins{grid-template-columns:repeat(9,minmax(0,1fr))}
+figure{margin:0;text-align:center;color:#faf0de;background:linear-gradient(145deg,#313952,#1b2035);padding:6% 0;border-radius:1cqw;border:1px solid #43506b77}
+figure img{display:block;width:100%;margin:auto}
+#coins img{width:56%}
+figcaption{font-size:1.12cqw;margin-top:.24em}
+@media(max-width:850px){
+  body{font-size:14px}button{padding:6px 12px}.tools{gap:6px}header,nav{margin-block:14px}
+  #gallery{grid-template-columns:repeat(3,1fr);gap:6px}
+  #cards{grid-template-columns:repeat(4,1fr)}#coins{grid-template-columns:repeat(3,1fr)}#coins img{width:48%}
+  figcaption{font-size:clamp(11px,2.3cqw,16px)}.hint{display:none}
+}
+</style>
+<main>
+  <header>
+    <div><h1 id="title"></h1><p>电视桌面示意 · 方向键切换王国</p></div>
+    <div class="tools">
+      <button id="compare" aria-pressed="false">对比旧版</button>
+      <button id="toggle" aria-pressed="false">只看壁纸</button>
+      <button id="prev" aria-label="上一国">←</button><button id="next" aria-label="下一国">→</button>
+    </div>
+  </header>
+  <div id="frame"><div id="screen">
+    <img id="wall" alt="">
+    <div id="shade"></div>
+    <div id="hud">
+      <div id="greeting"></div><img id="coin" alt=""><div id="clock"></div><div class="date">12月26日 星期六</div>
+      <div class="buttons">
+        <div class="pill"><span class="dot" style="--c:#dc3336"><svg viewBox="0 0 40 40" fill="white" stroke="#28163b" stroke-width="2"><ellipse cx="12" cy="20" rx="8" ry="12"/><ellipse cx="28" cy="20" rx="8" ry="12"/><path d="M13 15v10m14-10v10" stroke-width="5"/></svg></span>输入源</div>
+        <div class="pill"><span class="dot" style="--c:#327ce9"><svg viewBox="0 0 40 40" stroke="white" stroke-width="4" stroke-linecap="round" fill="none"><path d="M3 15q17-16 34 0M9 21q11-10 22 0M15 27q5-5 10 0M20 32v.3"/></svg></span>无线网络</div>
+        <div class="pill"><span class="dot" style="--c:#ffc431;color:#28163b;font-size:40px">⚙</span>设置</div>
+      </div>
+      <div id="tray"></div><div id="dock"></div>
+    </div>
+  </div></div>
+  <nav>
+    <div class="title"><strong id="name" aria-live="polite"></strong><span id="period"></span></div>
+    <span class="hint">点选下方缩略图预览</span>
+  </nav>
+  <div id="gallery"></div>
+  <section id="assets">
+    <div class="heading"><h2>角色卡片</h2><span class="hint">16 款</span></div><div id="cards" class="grid"></div>
+    <div class="heading"><h2>王国硬币</h2><span class="hint" id="tokenNote"></span></div><div id="coins" class="grid"></div>
+  </section>
+</main>
+<script>
+const packs = __PACKS__;
+const periods = {morning:['上午','早上好','09:50'],evening:['午后','下午好','15:26'],night:['夜间','晚上好','20:36']};
+const $ = id => document.getElementById(id);
+const thumb = (src, text, tag, label) => {
+  const node = document.createElement(tag);
+  const image = new Image();
+  image.src = src;
+  image.alt = '';
+  const caption = document.createElement(label);
+  caption.textContent = text;
+  node.append(image, caption);
+  return node;
+};
+let pack = packs[0], index = pack.scenes.findIndex(scene => scene.file === '09-mushroom.jpg');
+function show(next) {
+  index = (next + pack.scenes.length) % pack.scenes.length;
+  const scene = pack.scenes[index];
+  const [period, greeting, time] = periods[scene.mood];
+  $('wall').src = scene.wall;
+  $('wall').alt = scene.name;
+  $('coin').src = scene.coin;
+  $('tray').style.setProperty('--tint', scene.tint + 'df');
+  $('shade').style.opacity = pack.dim;
+  $('greeting').textContent = '☀  ' + scene.name + ' · ' + greeting;
+  $('clock').textContent = time;
+  $('name').textContent = scene.name;
+  $('period').textContent = period + '  ·  ' + (index + 1) + ' / ' + pack.scenes.length;
+  Array.from($('gallery').children).forEach((el, i) => el.setAttribute('aria-pressed', i === index));
+}
+function displayPack(old) {
+  pack = packs[Number(old)];
+  $('title').textContent = pack.name;
+  $('compare').textContent = old ? '返回掌上王国' : '对比旧版';
+  $('compare').setAttribute('aria-pressed', old);
+  $('tokenNote').textContent = old ? '7 枚专属硬币，另两处显示默认金币示意' : '9 枚专属硬币';
+  $('gallery').replaceChildren(...pack.scenes.map((s, i) => {
+    const button = thumb(s.wall, s.name, 'button', 'span');
+    button.onclick = () => { show(i); $('frame').scrollIntoView({block:'nearest'}); };
+    return button;
+  }));
+  $('dock').replaceChildren(...pack.cards.slice(0, 6).map(c => {
+    const app = thumb(c.image, c.label, 'div', 'span');
+    app.className = 'app';
+    return app;
+  }));
+  $('cards').replaceChildren(...pack.cards.map(c => thumb(c.image, c.label, 'figure', 'figcaption')));
+  $('coins').replaceChildren(...pack.scenes.map(s => thumb(s.coin, s.name, 'figure', 'figcaption')));
+  show(index);
+}
+function resize() { $('screen').style.transform = 'scale(' + $('frame').clientWidth / 1920 + ')'; }
+async function ready() {
+  await document.fonts.ready;
+  await Promise.all([...document.images].map(img => img.decode()));
+  await new Promise(resolve => requestAnimationFrame(resolve));
+}
+$('prev').onclick = () => show(index - 1);
+$('next').onclick = () => show(index + 1);
+$('compare').onclick = () => displayPack(pack === packs[0]);
+$('toggle').onclick = () => {
+  $('hud').hidden = !$('hud').hidden;
+  $('shade').hidden = $('hud').hidden;
+  $('toggle').setAttribute('aria-pressed', $('hud').hidden);
+  $('toggle').textContent = $('hud').hidden ? '显示桌面' : '只看壁纸';
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    show(index + (e.key === 'ArrowRight' ? 1 : -1));
+  }
+});
+new ResizeObserver(resize).observe($('frame'));
+displayPack(false);
+resize();
+</script>
+</html>
