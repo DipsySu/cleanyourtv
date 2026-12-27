@@ -18,9 +18,14 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import java.io.File;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -29,7 +34,7 @@ import java.util.concurrent.Executors;
  * before it (WallpaperFade) on a second view stacked right above, under the dim shade; when it is fully in, it moves
  * down to the first view and the second one empties again, so only one picture stays decoded between fades.
  */
-final class WallpaperPlayer {
+final class WallpaperPlayer implements DockDecoration.FrostSource {
     /** Told on the main thread when a rotation puts another picture on screen. */
     interface OnChange {
         /**
@@ -57,6 +62,11 @@ final class WallpaperPlayer {
     private final List<File> files;
     private final long interval;
     private final String order;
+    private final Map<String, Set<String>> moods;
+    private final String latitude, longitude;
+    private LocalDate sunDay;
+    private ZoneId sunZone;
+    private int[] sun;
     private final SharedPreferences preferences;
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
@@ -85,6 +95,9 @@ final class WallpaperPlayer {
         bitmapConfig = config.wallpaperTrueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
         frostedDock = config.dockGlass && config.dockRow;
         order = config.wallpaperOrder;
+        moods = config.wallpaperMoods;
+        latitude = moods.isEmpty() ? "" : context.getString(R.string.latitude);
+        longitude = moods.isEmpty() ? "" : context.getString(R.string.longitude);
         preferences = context.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE);
         // Playback state belongs to one collection. Changing the collection starts from its first
         // picture instead of resuming a filename that belonged to the previous one.
@@ -152,8 +165,9 @@ final class WallpaperPlayer {
      */
     private void showFirst() {
         String previous = preferences.getString("image", "");
-        File first = WallpaperRotation.find(files, previous);
-        if (first == null) first = WallpaperRotation.pick(files, previous, order, random);
+        List<File> playable = playable();
+        File first = WallpaperRotation.find(playable, previous);
+        if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
         while (first != null) {
             Bitmap bitmap = decode(first);
             if (bitmap != null) {
@@ -167,7 +181,8 @@ final class WallpaperPlayer {
                 return;
             }
             files.remove(first);   // unreadable or over 4K: try another, or keep the plain colour
-            first = WallpaperRotation.pick(files, previous, order, random);
+            playable = playable();
+            first = WallpaperRotation.pick(playable, previous, order, random);
         }
     }
 
@@ -197,17 +212,17 @@ final class WallpaperPlayer {
     }
 
     /** Tiny blurred copy of the settled wallpaper for the glass dock, or null when this theme does not use one. */
-    Bitmap frostedCurrent() {
+    @Override public Bitmap frostedCurrent() {
         return frostedCurrent;
     }
 
     /** Tiny blurred copy of the wallpaper fading in for the glass dock, or null while none is incoming. */
-    Bitmap frostedIncoming() {
+    @Override public Bitmap frostedIncoming() {
         return frostedIncoming;
     }
 
     /** The incoming frosted wallpaper's visible fraction, in the same clock as the full wallpaper fade. */
-    float frostedProgress() {
+    @Override public float frostedProgress() {
         return frostedProgress;
     }
 
@@ -231,14 +246,16 @@ final class WallpaperPlayer {
     void update() {
         if (!active || closed || loading || files.isEmpty()) return;
         String previous = preferences.getString("image", "");
-        File selected = WallpaperRotation.find(files, previous);
+        // If Home returns after a time boundary, a previous group image must not wait for its next interval.
+        List<File> playable = playable();
+        File selected = WallpaperRotation.find(playable, previous);
         long changed = preferences.getLong("changed", 0);
         // A change counts from this check, not from when its picture is decoded and shown a few hundred ms later: the
         // next minute tick comes a minute after this check, so a one-minute rotation is due on every tick rather than
         // falling those few hundred ms short and moving on every other one.
         long now = System.currentTimeMillis();
         if (selected == null || WallpaperRotation.due(changed, now, interval)) {
-            selected = WallpaperRotation.pick(files, previous, order, random);
+            selected = WallpaperRotation.pick(playable, previous, order, random);
         }
         if (selected == null || selected.getName().equals(displayed)) return;
         land();   // a fade still running lets go of the picture under it before another one is decoded
@@ -272,6 +289,20 @@ final class WallpaperPlayer {
                 show(bitmap, frosted, fade > 0);
             });
         });
+    }
+
+    /** The time group's pictures, or the full collection for older themes and incomplete group definitions. */
+    private List<File> playable() {
+        if (moods.isEmpty()) return files;
+        LocalDateTime now = LocalDateTime.now();
+        ZoneId zone = ZoneId.systemDefault();
+        if (!now.toLocalDate().equals(sunDay) || !zone.equals(sunZone)) {
+            sunZone = zone;
+            sunDay = now.toLocalDate();
+            sun = WallpaperMood.sun(sunDay, latitude, longitude, zone);
+        }
+        return WallpaperMood.select(files, moods,
+                WallpaperMood.timeOfDay(now.getHour() * 60 + now.getMinute(), sun[0], sun[1]));
     }
 
     /**
@@ -332,7 +363,11 @@ final class WallpaperPlayer {
     }
 
     private Bitmap frost(Bitmap source) {
-        if (!frostedDock || source == null || source.isRecycled()) return null;
+        return frostedDock ? blurWallpaper(source) : null;
+    }
+
+    static Bitmap blurWallpaper(Bitmap source) {
+        if (source == null || source.isRecycled()) return null;
         Bitmap current = source;
         boolean ownsCurrent = false;
         try {
@@ -404,17 +439,21 @@ final class WallpaperPlayer {
     }
 
     private Bitmap decode(File file) {
+        return decode(file, width, height, bitmapConfig);
+    }
+
+    static Bitmap decode(File file, int targetWidth, int targetHeight, Bitmap.Config bitmapConfig) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(file.getPath(), options);
             int width = options.outWidth, height = options.outHeight;
             if (width <= 0 || height <= 0) return null;
-            int sample = WallpaperSize.sampleSize(width, height, this.width, this.height);
+            int sample = WallpaperSize.sampleSize(width, height, targetWidth, targetHeight);
             if (!WallpaperSize.accepted(width / sample, height / sample)) return null;
             options.inJustDecodeBounds = false;
             options.inSampleSize = sample;
-            int[] scale = WallpaperSize.coverScale(width / sample, height / sample, this.width, this.height);
+            int[] scale = WallpaperSize.coverScale(width / sample, height / sample, targetWidth, targetHeight);
             if (scale != null) {
                 options.inScaled = true;
                 options.inDensity = scale[0];

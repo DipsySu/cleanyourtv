@@ -46,6 +46,7 @@ IGNORED_SOURCE_FILES = {".DS_Store"}
 ALLOWED_CONFIG = {
     "header_style", "background_color", "wallpaper", "wallpaper_rotation_minutes", "wallpaper_order",
     "wallpaper_dim", "wallpaper_names", "wallpaper_coins", "wallpaper_tints", "app_banners", "columns",
+    "wallpaper_moods",
     "dock_columns", "rows_below_dock", "dock_opacity", "dock_glass", "dock_title", "dock_row",
     "dock_even_padding", "ambient_glow", "app_glow", "cinematic_home", "sky_intensity", "focus_overshoot",
     "always_show_names", "reduced_motion", "wallpaper_true_color", "clock_font", "clock_font_axes",
@@ -201,6 +202,22 @@ def valid_coins(value, payloads):
     return pairs is not None and all(valid_icon(path, payloads) for _, path in pairs)
 
 
+def valid_moods(value, payloads):
+    """Checks wallpaper_moods against image files the pack itself carries."""
+    if not isinstance(value, dict) or not value or not set(value).issubset({"morning", "evening", "night"}):
+        return False
+    wallpapers = {name.split("/", 1)[1] for name in payloads if name.startswith("wallpapers/")}
+    for names in value.values():
+        if not isinstance(names, list) or not names:
+            return False
+        seen = set()
+        for name in names:
+            if not isinstance(name, str) or not IMAGE_RE.fullmatch(name) or name not in wallpapers or name in seen:
+                return False
+            seen.add(name)
+    return True
+
+
 def valid_clock_font(value, payloads):
     return single_folder_path(value, "fonts", FONT_RE) and value in payloads and valid_font_bytes(payloads[value])
 
@@ -257,6 +274,8 @@ def validate_config(config, payloads):
             good = valid_banners(value, payloads)
         elif key == "wallpaper_coins":
             good = valid_coins(value, payloads)
+        elif key == "wallpaper_moods":
+            good = valid_moods(value, payloads)
         elif key == "clock_font":
             good = valid_clock_font(value, payloads)
         elif key == "clock_font_axes":
@@ -402,7 +421,19 @@ def theme_id_from_output(output):
     return match.group(1)
 
 
-def install(path, package, activate):
+def output_bool(output, key, default=False):
+    """Read a boolean returned by Android's Bundle text formatting.
+
+    Older launchers did not return these extra fields, so callers can keep a
+    conservative default while still talking to an older installed APK.
+    """
+    match = re.search(r"(?:^|[,\s{])" + re.escape(key) + r"=(true|false|1|0)(?:[,}\s]|$)", output)
+    if match is None:
+        return default
+    return match.group(1) in ("true", "1")
+
+
+def install(path, package, activate, replace=False):
     details = inspect_zip(path)  # Must happen before any command can connect to the TV.
     remote = f"/data/local/tmp/cleanyourtv-theme-{uuid.uuid4().hex}.zip"
     try:
@@ -412,9 +443,14 @@ def install(path, package, activate):
         write = run_tv(f"content write --uri content://{package}.theme/incoming.zip < {remote}")
         if write.returncode:
             raise ThemeError(write.stderr.strip() or write.stdout.strip() or "could not copy theme into launcher")
-        imported = theme_id_from_output(content_call(package, "importTheme"))
-        if activate:
+        method = "importThemeForce" if replace else "importTheme"
+        result = content_call(package, method)
+        imported = theme_id_from_output(result)
+        details["duplicate"] = output_bool(result, "duplicate")
+        details["active"] = output_bool(result, "active")
+        if activate and not details["active"]:
             content_call(package, "activateTheme", imported)
+            details["active"] = True
         return details, imported
     finally:
         # This path is generated above and never derives from user input.
@@ -441,8 +477,21 @@ def list_themes(package):
                 or not isinstance(item.get("version"), int) or isinstance(item["version"], bool) \
                 or item["version"] < 0 or not isinstance(item.get("active"), bool):
             raise ThemeError("TV returned an invalid theme list")
+        if item.get("previousVersion") is not None and (not isinstance(item["previousVersion"], int)
+                                          or isinstance(item["previousVersion"], bool)
+                                          or item["previousVersion"] < 0):
+            raise ThemeError("TV returned an invalid theme list")
     for item in themes:
-        print(f"{'*' if item.get('active') else ' '} {item.get('id')}\t{item.get('name')}\t{item.get('version')}")
+        line = f"{'*' if item.get('active') else ' '} {item.get('id')}\t{item.get('name')}\t{item.get('version')}"
+        if "previousVersion" in item:
+            line += "\tprevious " + (str(item["previousVersion"]) if item["previousVersion"] else "—")
+        print(line)
+
+
+def theme_id_type(value):
+    if not ID_RE.fullmatch(value):
+        raise argparse.ArgumentTypeError("invalid theme id")
+    return value
 
 
 def main(argv=None):
@@ -455,11 +504,20 @@ def main(argv=None):
     inspect_cmd = commands.add_parser("inspect", help="validate a local theme ZIP")
     inspect_cmd.add_argument("zip", type=Path)
     install_cmd = commands.add_parser("install", help="validate, upload and import a theme ZIP")
-    install_cmd.add_argument("zip", type=Path); install_cmd.add_argument("--activate", action="store_true"); package_arg(install_cmd)
+    install_cmd.add_argument("zip", type=Path); install_cmd.add_argument("--activate", action="store_true")
+    install_cmd.add_argument("--replace", action="store_true",
+                             help="explicitly replace an installed same-version or newer theme")
+    package_arg(install_cmd)
     list_cmd = commands.add_parser("list", help="list themes installed on the TV"); package_arg(list_cmd)
     activate_cmd = commands.add_parser("activate", help="activate an installed theme on the TV")
-    activate_cmd.add_argument("id", type=lambda value: value if ID_RE.fullmatch(value) else (_ for _ in ()).throw(argparse.ArgumentTypeError("invalid theme id")))
+    activate_cmd.add_argument("id", type=theme_id_type)
     package_arg(activate_cmd)
+    rollback_cmd = commands.add_parser("rollback", help="switch an installed theme back to its previous version")
+    rollback_cmd.add_argument("id", type=theme_id_type); package_arg(rollback_cmd)
+    remove_cmd = commands.add_parser("remove", help="remove an inactive installed theme")
+    remove_cmd.add_argument("id", type=theme_id_type)
+    remove_cmd.add_argument("--yes", action="store_true", help="confirm deletion of this theme")
+    package_arg(remove_cmd)
     args = parser.parse_args(argv)
     try:
         if args.command == "pack":
@@ -468,9 +526,18 @@ def main(argv=None):
             details = inspect_zip(args.zip); manifest = details["manifest"]
             print(f"{manifest['name']} ({manifest['id']} v{manifest['version']})\nsha256 {details['sha256']}\nentries: " + ", ".join(details["entries"]))
         elif args.command == "install":
-            _, imported = install(args.zip, args.package, args.activate); print(f"imported {imported}" + (" and activated" if args.activate else ""))
+            details, imported = install(args.zip, args.package, args.activate, args.replace)
+            if details.get("duplicate"):
+                print(f"already installed {imported}" + (" and active" if details.get("active") else ""))
+            else:
+                print(f"imported {imported}" + (" and activated" if args.activate else ""))
         elif args.command == "list": list_themes(args.package)
         elif args.command == "activate": content_call(args.package, "activateTheme", args.id); print(f"activated {args.id}")
+        elif args.command == "rollback": content_call(args.package, "rollbackTheme", args.id); print(f"rolled back {args.id}")
+        elif args.command == "remove":
+            if not args.yes:
+                raise ThemeError("refusing to remove a theme without --yes")
+            content_call(args.package, "deleteTheme", args.id); print(f"removed {args.id}")
         return 0
     except ThemeError as error:
         print(f"theme-pack: {error}", file=sys.stderr)

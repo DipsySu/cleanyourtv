@@ -236,6 +236,16 @@ class ThemePackAssetsTest(unittest.TestCase):
         self.config({"wallpaper_names": {"01-cap.jpg": "Cap Kingdom"}, "wallpaper_tints": ["01-cap.jpg=#454C87"]})
         self.pack()
 
+    def test_moods_name_real_wallpapers_once_per_group(self):
+        (self.theme / "wallpapers" / "02-metro.webp").write_bytes(b"webp")
+        self.config({"wallpaper_moods": {"morning": ["01-cap.jpg"], "night": ["02-metro.webp"]}})
+        self.pack()
+        for value in ({}, {"day": ["01-cap.jpg"]}, {"morning": []}, {"morning": ["missing.jpg"]},
+                      {"morning": ["01-cap.jpg", "01-cap.jpg"]}, {"morning": "01-cap.jpg"},
+                      {"morning": ["../01-cap.jpg"]}, {"morning": [1]}):
+            with self.subTest(value=value):
+                self.assert_config_rejected("wallpaper_moods", value)
+
 
 if __name__ == "__main__":
     unittest.main()

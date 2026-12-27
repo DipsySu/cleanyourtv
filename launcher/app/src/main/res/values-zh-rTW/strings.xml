@@ -106,4 +106,25 @@
         <item quantity="other">%1$d 個應用程式</item>
     </plurals>
     <string name="greeting_with_name">%1$s，%2$s</string>
+
+    <string name="theme_preview">桌面預覽</string>
+    <string name="preview_layout">%1$d 欄  ·  程式塢下方 %2$d 列</string>
+    <string name="preview_period">‹   %1$s  ·  %2$d 張桌布   ›</string>
+    <string name="theme_preview_failed">暫時無法預覽</string>
+    <string name="theme_morning">上午</string>
+    <string name="theme_afternoon">午後</string>
+    <string name="theme_night">夜間</string>
+    <string name="theme_actions">確認套用  ·  長按確認管理版本</string>
+    <string name="theme_manage">版本管理</string>
+    <string name="theme_previous">上次安裝  v%1$d</string>
+    <string name="theme_no_previous">暫無歷史版本</string>
+    <string name="theme_active_protected">切換到其他主題後才能刪除。</string>
+    <string name="theme_rollback">還原為 v%1$d</string>
+    <string name="theme_remove">刪除主題</string>
+    <string name="theme_remove_prompt">刪除「%1$s」及其所有歷史版本？</string>
+    <string name="theme_rollback_prompt">將「%1$s」還原為 v%2$d？目前版本會保留。</string>
+    <string name="theme_change_failed">操作失敗，請重新開啟主題清單再試。</string>
+    <string name="theme_duplicate">已安裝相同的主題包，無需更新</string>
+    <string name="theme_replace">取代已安裝的版本？</string>
+    <string name="theme_replace_prompt">匯入的版本較舊，或版本相同但內容不同。取代後可還原為目前版本。</string>
 </resources>

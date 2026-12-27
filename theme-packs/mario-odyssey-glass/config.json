@@ -4,6 +4,11 @@
   "wallpaper": true,
   "wallpaper_dim": 8,
   "wallpaper_rotation_minutes": 1,
+  "wallpaper_moods": {
+    "morning": ["04-seaside.jpg", "05-wooded.jpg", "09-mushroom.jpg"],
+    "evening": ["03-sand.jpg", "06-lost.jpg", "07-luncheon.jpg"],
+    "night": ["01-cap.jpg", "02-metro.jpg", "08-moon.jpg"]
+  },
   "wallpaper_order": "sequential",
   "wallpaper_names": {
     "01-cap.jpg": "帽子之国",

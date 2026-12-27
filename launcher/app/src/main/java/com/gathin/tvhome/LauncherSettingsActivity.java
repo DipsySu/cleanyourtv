@@ -15,6 +15,7 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -43,6 +44,7 @@ public final class LauncherSettingsActivity extends Activity {
     private final TextView[] rowChoices = new TextView[4];
     private TextView wallpaperChoice;
     private TextView themeChoice;
+    private ThemePreview homePreview;
     private TextView importThemeChoice;
     private TextView animationsChoice;
     private TextView advancedChoice;
@@ -74,6 +76,7 @@ public final class LauncherSettingsActivity extends Activity {
         animations = config.animations;
         advancedEffects = config.animations && config.advancedEffects;
 
+        homePreview = findViewById(R.id.homePreview);
         themeChoice = findViewById(R.id.themeChoice);
         themeChoice.setOnClickListener(v -> showThemePicker());
         importThemeChoice = findViewById(R.id.importThemeChoice);
@@ -210,16 +213,28 @@ public final class LauncherSettingsActivity extends Activity {
         List<ThemeStore.Entry> entries = ThemeStore.list(this);
         String activeId = ThemeStore.activeId(this);
         RecyclerView list = new RecyclerView(this);
-        int inset = dp(12);
-        list.setPadding(inset, 0, inset, 0);
-        list.setClipToPadding(false);
         list.setLayoutManager(new LinearLayoutManager(this));
+        LinearLayout pane = new LinearLayout(this);
+        pane.setPadding(dp(18), dp(8), dp(22), dp(18));
+        pane.addView(list, new LinearLayout.LayoutParams(0, -1, .78f));
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.CENTER);
+        right.setPadding(dp(24), 0, 0, 0);
+        pane.addView(right, new LinearLayout.LayoutParams(0, -1, 1.22f));
+        ThemePreview preview = new ThemePreview(this, null);
+        right.addView(preview, new LinearLayout.LayoutParams(-1, -2));
+        TextView hint = new TextView(this);
+        hint.setText(R.string.theme_actions);
+        hint.setTextSize(14);
+        hint.setTextColor(odyssey ? 0xffe1ab35 : appearance == null ? 0xffbacada : appearance.accent);
+        hint.setPadding(0, dp(8), 0, 0);
+        right.addView(hint);
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.theme_label)
-                .setView(list)
-                .setNegativeButton(android.R.string.cancel, null)
+                .setView(pane)
                 .create();
-        ThemeChoicesAdapter adapter = new ThemeChoicesAdapter(entries, activeId, dialog);
+        ThemeChoicesAdapter adapter = new ThemeChoicesAdapter(entries, activeId, dialog, preview, hint);
         list.setAdapter(adapter);
         dialog.setOnShowListener(ignored -> {
             int target = 0;
@@ -229,12 +244,24 @@ public final class LauncherSettingsActivity extends Activity {
                     break;
                 }
             }
-            list.scrollToPosition(target);
+            ((LinearLayoutManager) list.getLayoutManager()).scrollToPositionWithOffset(target, dp(90));
             final int position = target;
-            list.post(() -> {
-                RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
-                if (holder != null) holder.itemView.requestFocus();
+            list.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View v, int l, int t, int r, int b,
+                                                     int ol, int ot, int or, int ob) {
+                    RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
+                    if (holder == null) return;
+                    list.removeOnLayoutChangeListener(this);
+                    holder.itemView.requestFocus();
+                }
             });
+            Window window = dialog.getWindow();
+            if (window != null) {
+                android.util.DisplayMetrics size = getResources().getDisplayMetrics();
+                window.setLayout((int) (size.widthPixels * .95f), (int) (size.heightPixels * .94f));
+            }
+            hint.setVisibility(entries.get(target).version == 0 ? View.INVISIBLE : View.VISIBLE);
+            preview.show(entries.get(target), thumbnailExecutor);
             styleDialog(dialog, R.string.theme_label);
         });
         dialog.show();
@@ -258,10 +285,10 @@ public final class LauncherSettingsActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != IMPORT_THEME_REQUEST || resultCode != RESULT_OK || data == null
                 || data.getData() == null) return;
-        importThemeZip(data);
+        importThemeZip(data, null);
     }
 
-    private void importThemeZip(Intent data) {
+    private void importThemeZip(Intent data, ThemeStore.Conflict confirmed) {
         final android.net.Uri uri = data.getData();
         if (uri == null) return;
         importThemeChoice.setEnabled(false);
@@ -272,7 +299,7 @@ public final class LauncherSettingsActivity extends Activity {
             Exception failure = null;
             try (java.io.InputStream stream = getContentResolver().openInputStream(uri)) {
                 if (stream == null) throw new java.io.IOException("No input stream");
-                entry = ThemeStore.importZip(getApplicationContext(), stream);
+                entry = ThemeStore.importZip(getApplicationContext(), stream, false, confirmed);
             } catch (Exception e) {
                 failure = e;
             }
@@ -283,8 +310,16 @@ public final class LauncherSettingsActivity extends Activity {
                 importThemeChoice.setEnabled(true);
                 importThemeChoice.setAlpha(1f);
                 if (error == null && imported != null) {
-                    Toast.makeText(this, R.string.theme_imported, Toast.LENGTH_LONG).show();
-                    refresh();
+                    Toast.makeText(this, imported.duplicate ? R.string.theme_duplicate
+                            : R.string.theme_imported, Toast.LENGTH_LONG).show();
+                    if (!imported.duplicate && imported.id.equals(ThemeStore.activeId(this))) reloadSettings();
+                    else refresh();
+                } else if (error instanceof ThemeStore.Conflict && confirmed == null
+                        && ((ThemeStore.Conflict) error).installed != null) {
+                    ThemeStore.Conflict conflict = (ThemeStore.Conflict) error;
+                    confirm(R.string.theme_replace, conflict.installed.name + "    v" + conflict.installed.version
+                                    + " → v" + conflict.incomingVersion + "\n" + getString(R.string.theme_replace_prompt),
+                            () -> importThemeZip(data, conflict));
                 } else {
                     Toast.makeText(this, R.string.theme_import_failed, Toast.LENGTH_LONG).show();
                 }
@@ -292,27 +327,70 @@ public final class LauncherSettingsActivity extends Activity {
         });
     }
 
-    private void activateTheme(String id, AlertDialog dialog) {
+    private void manage(ThemeStore.Entry entry, AlertDialog picker) {
+        if (entry.version == 0) return;
+        ThemeStore.Entry previous = ThemeStore.previous(this, entry.id);
+        boolean current = entry.id.equals(ThemeStore.activeId(this));
+        String message = entry.name + "  ·  v" + entry.version + "\n"
+                + (previous == null ? getString(R.string.theme_no_previous)
+                        : getString(R.string.theme_previous, previous.version));
+        if (current) message += "\n" + getString(R.string.theme_active_protected);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(R.string.theme_manage).setMessage(message)
+                .setNegativeButton(android.R.string.cancel, null);
+        if (previous != null) {
+            builder.setPositiveButton(getString(R.string.theme_rollback, previous.version), (d, which) ->
+                    confirm(R.string.theme_manage, getString(R.string.theme_rollback_prompt, entry.name, previous.version),
+                            () -> changeTheme(picker, () -> ThemeStore.rollback(this, entry))));
+        }
+        if (!current) {
+            builder.setNeutralButton(R.string.theme_remove, (d, which) ->
+                    confirm(R.string.theme_remove, getString(R.string.theme_remove_prompt, entry.name),
+                            () -> changeTheme(picker, () -> ThemeStore.remove(this, entry))));
+        }
+        showSafeDialog(builder, R.string.theme_manage);
+    }
+
+    private void confirm(int title, String message, Runnable action) {
+        showSafeDialog(new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+                .setPositiveButton(android.R.string.ok, (ignored, which) -> action.run())
+                .setNegativeButton(android.R.string.cancel, null), title);
+    }
+
+    private void showSafeDialog(AlertDialog.Builder builder, int title) {
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> {
+            styleDialog(dialog, title);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        });
+        dialog.show();
+    }
+
+    private interface ThemeChange { void apply() throws java.io.IOException; }
+
+    private void changeTheme(AlertDialog dialog, ThemeChange action) {
         themeExecutor.execute(() -> {
-            Exception failure = null;
             try {
-                ThemeStore.activate(getApplicationContext(), id);
-            } catch (Exception e) {
-                failure = e;
+                action.apply();
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed())
+                        Toast.makeText(this, R.string.theme_change_failed, Toast.LENGTH_LONG).show();
+                });
+                return;
             }
-            final Exception error = failure;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (error != null) {
-                    Toast.makeText(this, R.string.theme_activation_failed, Toast.LENGTH_LONG).show();
-                    return;
-                }
                 if (dialog.isShowing()) dialog.dismiss();
-                setResult(RESULT_OK);
-                getIntent().putExtra("focus_theme", true);
-                recreate();
+                reloadSettings();
             });
         });
+    }
+
+    private void reloadSettings() {
+        setResult(RESULT_OK);
+        getIntent().putExtra("focus_theme", true);
+        recreate();
     }
 
     /** Save the value and its revision together, so Home notices Back, Home and other return paths alike. */
@@ -335,6 +413,7 @@ public final class LauncherSettingsActivity extends Activity {
             for (ThemeStore.Entry entry : ThemeStore.list(this)) {
                 if (activeId.equals(entry.id)) {
                     activeName = entry.name;
+                    homePreview.show(entry, thumbnailExecutor);
                     break;
                 }
             }
@@ -448,7 +527,12 @@ public final class LauncherSettingsActivity extends Activity {
         private final String activeId;
         private final AlertDialog dialog;
 
-        ThemeChoicesAdapter(List<ThemeStore.Entry> entries, String activeId, AlertDialog dialog) {
+        private final ThemePreview preview;
+        private final TextView hint;
+
+        ThemeChoicesAdapter(List<ThemeStore.Entry> entries, String activeId, AlertDialog dialog, ThemePreview preview, TextView hint) {
+            this.hint = hint;
+            this.preview = preview;
             this.entries = entries;
             this.activeId = activeId;
             this.dialog = dialog;
@@ -460,7 +544,7 @@ public final class LauncherSettingsActivity extends Activity {
             row.setPadding(dp(12), dp(10), dp(8), dp(10));
             row.setFocusable(true);
             row.setClickable(true);
-            row.setMinimumHeight(dp(66));
+            row.setMinimumHeight(dp(56));
             RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
             params.setMargins(0, dp(3), 0, dp(3));
             row.setLayoutParams(params);
@@ -469,7 +553,7 @@ public final class LauncherSettingsActivity extends Activity {
             words.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             TextView label = new TextView(LauncherSettingsActivity.this);
-            label.setTextSize(18);
+            label.setTextSize(16);
             label.setTextColor(odyssey ? 0xFFFFF2D1 : appearance != null ? appearance.primary : 0xFFFFFFFF);
             label.setMaxLines(2);
             label.setEllipsize(TextUtils.TruncateAt.END);
@@ -493,22 +577,43 @@ public final class LauncherSettingsActivity extends Activity {
             boolean current = entry.id.equals(activeId);
             String name = entry.name;
             holder.label.setText(name);
-            holder.status.setText(current ? R.string.theme_current : R.string.theme_not_current);
+            String status = getString(current ? R.string.theme_current : R.string.theme_not_current);
+            if (entry.version > 0) status = "v" + entry.version + "  ·  " + status;
+            holder.status.setText(status);
             holder.checked.setChecked(current);
             holder.itemView.setSelected(current);
             if (odyssey) holder.itemView.setBackgroundResource(R.drawable.settings_odyssey_choice_bg);
             else if (appearance != null) holder.itemView.setBackground(appearance.rowBackground());
             else holder.itemView.setBackgroundResource(R.drawable.settings_choice_bg);
-            holder.itemView.setContentDescription(getString(R.string.theme_option_description, name,
-                    current ? getString(R.string.theme_current) : getString(R.string.theme_not_current)));
-            holder.itemView.setOnFocusChangeListener((view, focused) -> applyFocus(holder, focused, current));
+            holder.itemView.setContentDescription(getString(R.string.theme_option_description, name, status));
+            holder.itemView.setOnFocusChangeListener((view, focused) -> {
+                applyFocus(holder, focused, current);
+                if (focused) {
+                    preview.show(entry, thumbnailExecutor);
+                    hint.setVisibility(entry.version == 0 ? View.INVISIBLE : View.VISIBLE);
+                }
+            });
+            holder.itemView.setOnKeyListener((view, key, event) -> {
+                if (key == KeyEvent.KEYCODE_MENU && entry.version > 0) {
+                    if (event.getAction() == KeyEvent.ACTION_UP) manage(entry, dialog);
+                    return true;
+                }
+                if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)
+                    preview.cycle(key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                return true;
+            });
+            holder.itemView.setOnLongClickListener(entry.version == 0 ? null : view -> {
+                manage(entry, dialog);
+                return true;
+            });
             applyFocus(holder, holder.itemView.hasFocus(), current);
             holder.itemView.setOnClickListener(v -> {
                 if (current) {
                     dialog.dismiss();
                     return;
                 }
-                activateTheme(entry.id, dialog);
+                changeTheme(dialog, () -> ThemeStore.activate(LauncherSettingsActivity.this, entry.id));
             });
         }
 

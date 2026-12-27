@@ -143,6 +143,63 @@ class ThemePackCliTest(unittest.TestCase):
             "  mario-odyssey\t奥德赛 · 王国之旅\t1",
         ])
 
+    def test_list_shows_previous_version_when_the_new_launcher_returns_one(self):
+        response = ('Result: Bundle[{themes=[{"id":"legacy","name":"原版主题","version":0,"previousVersion":null,"active":true},'
+                    '{"id":"animal-crossing","name":"动森","version":3,"previousVersion":2,"active":false}], ok=true}]')
+        original = THEME_PACK.content_call
+        self.addCleanup(setattr, THEME_PACK, "content_call", original)
+        THEME_PACK.content_call = lambda *unused: response
+        visible = io.StringIO()
+        with contextlib.redirect_stdout(visible):
+            THEME_PACK.list_themes("com.ts.launcher")
+        self.assertEqual(visible.getvalue().splitlines(), [
+            "* legacy\t原版主题\t0\tprevious —",
+            "  animal-crossing\t动森\t3\tprevious 2",
+        ])
+
+    def test_rollback_and_explicit_remove_call_the_expected_provider_methods(self):
+        calls = []
+        original = THEME_PACK.content_call
+        self.addCleanup(setattr, THEME_PACK, "content_call", original)
+        THEME_PACK.content_call = lambda package, method, arg=None: calls.append((package, method, arg)) or "ok=true"
+        self.assertEqual(THEME_PACK.main(["rollback", "animal-crossing", "--package", "com.ts.launcher"]), 0)
+        self.assertEqual(THEME_PACK.main(["remove", "animal-crossing", "--yes", "--package", "com.ts.launcher"]), 0)
+        self.assertEqual(calls, [
+            ("com.ts.launcher", "rollbackTheme", "animal-crossing"),
+            ("com.ts.launcher", "deleteTheme", "animal-crossing"),
+        ])
+
+    def test_remove_requires_explicit_confirmation(self):
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            self.assertEqual(THEME_PACK.main(["remove", "animal-crossing"]), 1)
+        self.assertIn("without --yes", errors.getvalue())
+
+    def test_install_uses_force_only_when_replace_is_explicit_and_skips_active_duplicate(self):
+        with tempfile.TemporaryDirectory() as raw:
+            archive = Path(raw) / "theme.zip"; archive.write_bytes(b"zip")
+            original_inspect = THEME_PACK.inspect_zip
+            original_run_tv = THEME_PACK.run_tv
+            original_push = THEME_PACK.subprocess.run
+            original_call = THEME_PACK.content_call
+            self.addCleanup(setattr, THEME_PACK, "inspect_zip", original_inspect)
+            self.addCleanup(setattr, THEME_PACK, "run_tv", original_run_tv)
+            self.addCleanup(setattr, THEME_PACK.subprocess, "run", original_push)
+            self.addCleanup(setattr, THEME_PACK, "content_call", original_call)
+            THEME_PACK.inspect_zip = lambda path: {"manifest": {"id": "animal-crossing"}}
+            THEME_PACK.subprocess.run = lambda *unused, **kwargs: subprocess.CompletedProcess([], 0, "", "")
+            THEME_PACK.run_tv = lambda command: subprocess.CompletedProcess([], 0, "", "")
+            methods = []
+            THEME_PACK.content_call = lambda package, method, arg=None: methods.append((method, arg)) or "ok=true, id=animal-crossing, duplicate=true, active=true"
+            details, imported = THEME_PACK.install(archive, "com.ts.launcher", True)
+            self.assertEqual(imported, "animal-crossing")
+            self.assertTrue(details["duplicate"]); self.assertTrue(details["active"])
+            self.assertEqual(methods, [("importTheme", None)])
+            methods.clear()
+            THEME_PACK.content_call = lambda package, method, arg=None: methods.append((method, arg)) or "ok=true, id=animal-crossing, duplicate=false, active=false"
+            THEME_PACK.install(archive, "com.ts.launcher", True, replace=True)
+            self.assertEqual(methods, [("importThemeForce", None), ("activateTheme", "animal-crossing")])
+
 
 if __name__ == "__main__":
     unittest.main()

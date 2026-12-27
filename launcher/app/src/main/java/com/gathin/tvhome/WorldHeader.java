@@ -1,6 +1,5 @@
 package com.gathin.tvhome;
 
-import android.app.Activity;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Canvas;
@@ -21,8 +20,8 @@ import android.widget.TextView;
 /**
  * Compact headers for the Animal Crossing and Zelda theme packs. They deliberately restyle the common header views
  * instead of replacing either locale's layout: the Hebrew layout retains its natural order and the six-column dock
- * keeps all of its vertical room. {@link #applyHeader(Activity, String)} is an onCreate operation; {@link
- * #applyPills(Activity, String)} is safe after each network-icon update.
+ * keeps all of its vertical room. {@link #applyHeader(View, String)} is an onCreate operation; {@link
+ * #applyPills(View, String)} is safe after each network-icon update.
  */
 final class WorldHeader {
     private static final int LEAF = 0xFF39764A;
@@ -41,13 +40,13 @@ final class WorldHeader {
         return HeaderStyle.ANIMAL_CROSSING.equals(style) || HeaderStyle.ZELDA.equals(style);
     }
 
-    static void applyHeader(Activity activity, String style) {
+    static void applyHeader(View root, String style) {
         if (!matches(style)) return;
         boolean animal = HeaderStyle.ANIMAL_CROSSING.equals(style);
-        Resources res = activity.getResources();
+        Resources res = root.getResources();
         float dp = res.getDisplayMetrics().density;
 
-        TextView greeting = activity.findViewById(R.id.greeting);
+        TextView greeting = root.findViewById(R.id.greeting);
         greeting.setAllCaps(false);
         greeting.setTypeface(animal ? android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 : android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.NORMAL));
@@ -61,7 +60,7 @@ final class WorldHeader {
         greetingMark.setBounds(0, 0, Math.round((animal ? 18 : 15) * dp), Math.round((animal ? 18 : 15) * dp));
         greeting.setCompoundDrawablesRelative(greetingMark, null, null, null);
 
-        OutlineTextClock clock = activity.findViewById(R.id.clock);
+        OutlineTextClock clock = root.findViewById(R.id.clock);
         clock.setOutline(0, 0, Color.TRANSPARENT);
         clock.setTypeface(animal ? android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 : android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.NORMAL));
@@ -73,7 +72,7 @@ final class WorldHeader {
                 dp));
         clock.setPaddingRelative(Math.round((animal ? 11 : 10) * dp), 0, Math.round((animal ? 11 : 10) * dp), 0);
 
-        OutlineTextClock ampm = activity.findViewById(R.id.ampm);
+        OutlineTextClock ampm = root.findViewById(R.id.ampm);
         ampm.setOutline(0, 0, Color.TRANSPARENT);
         ampm.setTypeface(animal ? android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 : android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD));
@@ -82,10 +81,10 @@ final class WorldHeader {
         ampm.setLetterSpacing(animal ? .03f : .035f);
         ampm.setShadowLayer(animal ? 2 * dp : 1 * dp, 0, dp, 0x99000000);
 
-        View divider = activity.findViewById(R.id.clockDivider);
+        View divider = root.findViewById(R.id.clockDivider);
         divider.setVisibility(View.VISIBLE);
         divider.setBackgroundColor(animal ? 0x6639764A : ZELDA_EDGE);
-        TextView date = activity.findViewById(R.id.date);
+        TextView date = root.findViewById(R.id.date);
         android.view.ViewGroup.LayoutParams dateParams = date.getLayoutParams();
         dateParams.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
         date.setLayoutParams(dateParams);
@@ -99,20 +98,20 @@ final class WorldHeader {
         date.setPaddingRelative(Math.round(9 * dp), Math.round(2 * dp), Math.round(9 * dp), Math.round(2 * dp));
     }
 
-    static void applyPills(Activity activity, String style) {
+    static void applyPills(View root, String style) {
         if (!matches(style)) return;
         boolean animal = HeaderStyle.ANIMAL_CROSSING.equals(style);
-        stylePill((TextView) activity.findViewById(R.id.btnInputs), animal,
+        stylePill((TextView) root.findViewById(R.id.btnInputs), animal,
                 animal ? MarkDrawable.LEAF : MarkDrawable.RUPEE, null);
-        TextView wifi = activity.findViewById(R.id.btnWifi);
+        TextView wifi = root.findViewById(R.id.btnWifi);
         // MainActivity sets the current Wi-Fi/Ethernet glyph immediately before this method. Preserve that signal.
         Drawable network = networkGlyph(wifi.getCompoundDrawablesRelative()[0]);
         stylePill(wifi, animal, animal ? MarkDrawable.LEAF : MarkDrawable.RUPEE, network);
-        stylePill((TextView) activity.findViewById(R.id.btnSettings), animal,
+        stylePill((TextView) root.findViewById(R.id.btnSettings), animal,
                 animal ? MarkDrawable.LEAF : MarkDrawable.TRIFORCE, null);
-        stylePill((TextView) activity.findViewById(R.id.btnReorder), animal,
+        stylePill((TextView) root.findViewById(R.id.btnReorder), animal,
                 animal ? MarkDrawable.LEAF : MarkDrawable.RUPEE, null);
-        stylePill((TextView) activity.findViewById(R.id.btnLibraryTop), animal,
+        stylePill((TextView) root.findViewById(R.id.btnLibraryTop), animal,
                 animal ? MarkDrawable.LEAF : MarkDrawable.TRIFORCE, null);
     }
 

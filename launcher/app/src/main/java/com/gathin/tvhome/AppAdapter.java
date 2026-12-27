@@ -219,6 +219,25 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Set by RecyclerView before first attachment; holders may be bound before itemView has a parent. */
     private RecyclerView recyclerView;
 
+    /** The live Home grid and the detached theme preview must reserve exactly the same space. */
+    static int gridTop(Config cfg, int inner, int h, int heroHeight, float density) {
+        int rowsBelowDock = cfg.rowsBelowDock;
+        int dockTileW = tileWidthPx(inner, h, cfg.dockColumns, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
+        int gridTileW = tileWidthPx(inner, h, cfg.columns, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
+        int dockRow = itemHeightPx(tileHeightPx(dockTileW), true, density) + (int) (DOCK_EXTRA_DP * density);
+        int gridRows = itemHeightPx(tileHeightPx(gridTileW), cfg.dockRow, density) * rowsBelowDock;
+        // Keep the hero below the header when the library is enabled on a short screen,
+        // even when the theme requests an extra visible row below the dock.
+        int shelfClearance = cfg.appLibrary ? heroHeight + (int) (40 * density) : 0;
+        int want = Math.max(shelfClearance, h - dockRow - gridRows - (int) (BOTTOM_ROOM_DP * density));
+        // Where the rows cannot fit even at the smallest tile (3 rows with the title on), the title keeps its
+        // room above the dock and the last rows run off the bottom instead of the title drawing over the clock.
+        if (cfg.dockRow && cfg.dockTitle && rowsBelowDock > 0) want = Math.max(want, (int) (TITLE_ROOM_DP * density));
+        // No dock to push down: the grid starts at the top, with room for the first row's zoom and glass.
+        if (!cfg.dockRow) want = (int) (TOP_ROOM_DP * density);
+        return want;
+    }
+
     AppAdapter(Context ctx, TileListener listener, int dockSize, Config cfg) {
         this.ctx = ctx;
         this.listener = listener;
@@ -452,6 +471,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         cardLp.height = h;
         card.setLayoutParams(cardLp);
         TextView name = v.findViewById(R.id.name);
+        if (listener == null) {
+            // Detached preview labels must centre within the tile, without the usual window scroll pass.
+            name.setHorizontallyScrolling(false);
+            ((TextView) v.findViewById(R.id.label)).setHorizontallyScrolling(false);
+        }
         if (WorldHeader.matches(headerStyle)) {
             // Use the same system family for Chinese and Latin labels, with a quiet shadow over scenic wallpaper.
             name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -640,6 +664,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     @Override
     public int getItemCount() {
+        // A detached preview has no input listener. Stop at the configured shelf, without the next row peeking in.
+        if (listener == null && dockRow) return Math.min(items.size(), dockSize + gridColumns * rowsBelowDock);
         return items.size() + (showLibrary ? 1 : 0);
     }
 

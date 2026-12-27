@@ -95,4 +95,25 @@
         <item quantity="other">%1$d 个应用</item>
     </plurals>
     <string name="greeting_with_name">%1$s，%2$s</string>
+
+    <string name="theme_preview">桌面预览</string>
+    <string name="preview_layout">%1$d 列  ·  程序坞下方 %2$d 行</string>
+    <string name="preview_period">‹   %1$s  ·  %2$d 张壁纸   ›</string>
+    <string name="theme_preview_failed">暂时无法预览</string>
+    <string name="theme_morning">上午</string>
+    <string name="theme_afternoon">午后</string>
+    <string name="theme_night">夜间</string>
+    <string name="theme_actions">确定应用  ·  长按确定管理版本</string>
+    <string name="theme_manage">版本管理</string>
+    <string name="theme_previous">上次安装  v%1$d</string>
+    <string name="theme_no_previous">暂无历史版本</string>
+    <string name="theme_active_protected">切换到其他主题后才能删除。</string>
+    <string name="theme_rollback">恢复到 v%1$d</string>
+    <string name="theme_remove">删除主题</string>
+    <string name="theme_remove_prompt">删除「%1$s」及其所有历史版本？</string>
+    <string name="theme_rollback_prompt">将「%1$s」恢复到 v%2$d？当前版本会保留。</string>
+    <string name="theme_change_failed">操作失败，请重新打开主题列表再试。</string>
+    <string name="theme_duplicate">已安装相同的主题包，无需更新</string>
+    <string name="theme_replace">替换已安装的版本？</string>
+    <string name="theme_replace_prompt">导入的主题版本较旧，或版本号相同但内容不同。替换后可恢复到当前版本。</string>
 </resources>

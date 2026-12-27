@@ -435,11 +435,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 : ThemeTypeface.load(cfg.themeDirectory, cfg.clockFont, cfg.clockFontAxes);
         if (odysseyHeader) {
             updateGreeting();
-            OdysseyHeader.applyHeader(this, currentCoin(), clockFont);
+            OdysseyHeader.applyHeader(root, currentCoin(), clockFont);
             greetingColor = greeting.getCurrentTextColor();
         } else if (WorldHeader.matches(worldHeaderStyle)) {
             updateGreeting();
-            WorldHeader.applyHeader(this, worldHeaderStyle);
+            WorldHeader.applyHeader(root, worldHeaderStyle);
             greetingColor = greeting.getCurrentTextColor();
         }
         if (!odysseyHeader && clockFont != null) ((TextView) findViewById(R.id.clock)).setTypeface(clockFont);
@@ -540,24 +540,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
         // tvOS layout: push the dock row towards the bottom of the screen, leaving room for
         // rows_below_dock grid rows under it; the rest of the grid stays below until you press Down.
-        int rowsBelowDock = cfg.rowsBelowDock;
         grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int h = b - t;
             // Item height follows the tile size, which follows the columns and the rows that must fit (AppAdapter.tileWidthPx).
             int inner = (r - l) - grid.getPaddingLeft() - grid.getPaddingRight();
-            int dockTileW = AppAdapter.tileWidthPx(inner, h, DOCK_COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
-            int gridTileW = AppAdapter.tileWidthPx(inner, h, GRID_COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
-            int dockRow = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(dockTileW), true, density) + (int) (AppAdapter.DOCK_EXTRA_DP * density);
-            int gridRows = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(gridTileW), cfg.dockRow, density) * rowsBelowDock;
-            // Keep the hero below the header when the library is enabled on a short screen,
-            // even when the theme requests an extra visible row below the dock.
-            int shelfClearance = cfg.appLibrary ? hero.getMeasuredHeight() + (int) (40 * density) : 0;
-            int want = Math.max(shelfClearance, h - dockRow - gridRows - (int) (AppAdapter.BOTTOM_ROOM_DP * density));
-            // Where the rows cannot fit even at the smallest tile (3 rows with the title on), the title keeps its
-            // room above the dock and the last rows run off the bottom instead of the title drawing over the clock.
-            if (MainActivity.this.dockRow && cfg.dockTitle && rowsBelowDock > 0) want = Math.max(want, (int) (AppAdapter.TITLE_ROOM_DP * density));
-            // No dock to push down: the grid starts at the top, with room for the first row's zoom and glass.
-            if (!MainActivity.this.dockRow) want = (int) (AppAdapter.TOP_ROOM_DP * density);
+            int want = AppAdapter.gridTop(cfg, inner, h, hero.getMeasuredHeight(), density);
             if (grid.getPaddingTop() != want) {
                 grid.setPadding(grid.getPaddingLeft(), want, grid.getPaddingRight(), grid.getPaddingBottom());
             }
@@ -662,8 +649,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         // After makeIconOnly, so a round pill centres its badge; a festival's icons then take the badges' place.
-        if (odysseyHeader) OdysseyHeader.applyPills(this);
-        else if (WorldHeader.matches(worldHeaderStyle)) WorldHeader.applyPills(this, worldHeaderStyle);
+        if (odysseyHeader) OdysseyHeader.applyPills(root);
+        else if (WorldHeader.matches(worldHeaderStyle)) WorldHeader.applyPills(root, worldHeaderStyle);
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
 
         // Hide the glass when focus leaves the tiles.
@@ -2312,14 +2299,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    static int greetingAt(int hour) {
+        if (hour < 5 || hour >= 22) return R.string.good_night;
+        if (hour < 12) return R.string.good_morning;
+        return hour < 17 ? R.string.good_afternoon : R.string.good_evening;
+    }
+
     private void updateGreeting() {
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        int res;
-        if (hour < 5) res = R.string.good_night;
-        else if (hour < 12) res = R.string.good_morning;
-        else if (hour < 17) res = R.string.good_afternoon;
-        else if (hour < 22) res = R.string.good_evening;
-        else res = R.string.good_night;
+        int res = greetingAt(Calendar.getInstance().get(Calendar.HOUR_OF_DAY));
         String festiveGreeting = festive ? festival.greetingText() : "";
         if (!festiveGreeting.isEmpty()) {
             greeting.setText(withKingdom(festiveGreeting));
@@ -2539,7 +2526,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                             OdysseyHeader.networkBadge(this, icon), null, null, null);
                 } else {
                     btnWifi.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
-                    if (WorldHeader.matches(worldHeaderStyle)) WorldHeader.applyPills(this, worldHeaderStyle);
+                    if (WorldHeader.matches(worldHeaderStyle)) WorldHeader.applyPills(root, worldHeaderStyle);
                 }
             }
         }
@@ -2555,7 +2542,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean libraryFromTopBar;
 
     /** Turns a labelled top pill into the round TopButtonIcon shape: no text, the icon centred by even padding. */
-    private void makeIconOnly(TextView pill) {
+    static void makeIconOnly(TextView pill) {
+        float density = pill.getResources().getDisplayMetrics().density;
         pill.setContentDescription(pill.getText());
         pill.setText(null);
         pill.setMaxWidth(Integer.MAX_VALUE);

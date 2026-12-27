@@ -134,4 +134,25 @@
     <string name="race_live">%1$s · בשידור חי</string>
     <string name="race_finished">הדגל המשובץ</string>
     <string name="last_opened">נפתח לאחרונה %1$s</string>
+
+    <string name="theme_preview">תצוגה מקדימה</string>
+    <string name="preview_layout">%1$d עמודות · %2$d שורות מתחת למעגן</string>
+    <string name="preview_period">‹   %1$s · %2$d תמונות   ›</string>
+    <string name="theme_preview_failed">התצוגה אינה זמינה</string>
+    <string name="theme_morning">בוקר</string>
+    <string name="theme_afternoon">אחר הצהריים</string>
+    <string name="theme_night">לילה</string>
+    <string name="theme_actions">אישור להחלה · לחיצה ארוכה לניהול גרסאות</string>
+    <string name="theme_manage">ניהול גרסאות</string>
+    <string name="theme_previous">גרסה קודמת  v%1$d</string>
+    <string name="theme_no_previous">אין גרסה קודמת</string>
+    <string name="theme_active_protected">לפני המחיקה יש לעבור לערכת נושא אחרת.</string>
+    <string name="theme_rollback">שחזור גרסה %1$d</string>
+    <string name="theme_remove">מחיקת ערכת נושא</string>
+    <string name="theme_remove_prompt">למחוק את %1$s ואת כל הגרסאות השמורות?</string>
+    <string name="theme_rollback_prompt">לשחזר את %1$s לגרסה %2$d? הגרסה הנוכחית תישמר.</string>
+    <string name="theme_change_failed">העדכון נכשל. יש לפתוח את הרשימה מחדש ולנסות שוב.</string>
+    <string name="theme_duplicate">הגרסה כבר מותקנת</string>
+    <string name="theme_replace">להחליף את הגרסה המותקנת?</string>
+    <string name="theme_replace_prompt">החבילה ישנה יותר או שונה באותה גרסה. הגרסה הנוכחית תישמר לשחזור.</string>
 </resources>

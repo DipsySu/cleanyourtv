@@ -140,4 +140,25 @@
     <!-- Cinematic top shelf (cinematic_home): the line under the focused dock app's name; %1$s is when it was
          last opened, e.g. "5 minutes ago" or "yesterday, 9:40 pm". -->
     <string name="last_opened">Last opened %1$s</string>
+
+    <string name="theme_preview">Home preview</string>
+    <string name="preview_layout">%1$d columns · %2$d rows below dock</string>
+    <string name="preview_period">‹   %1$s · %2$d images   ›</string>
+    <string name="theme_preview_failed">Preview unavailable</string>
+    <string name="theme_morning">Morning</string>
+    <string name="theme_afternoon">Afternoon</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_actions">OK to apply · Hold OK to manage versions</string>
+    <string name="theme_manage">Manage versions</string>
+    <string name="theme_previous">Previous version  v%1$d</string>
+    <string name="theme_no_previous">No previous version</string>
+    <string name="theme_active_protected">Switch to another theme before deleting.</string>
+    <string name="theme_rollback">Restore v%1$d</string>
+    <string name="theme_remove">Delete theme</string>
+    <string name="theme_remove_prompt">Delete %1$s and all its saved versions?</string>
+    <string name="theme_rollback_prompt">Restore %1$s to v%2$d? The current version will be kept.</string>
+    <string name="theme_change_failed">Could not update the theme. Reopen the list and try again.</string>
+    <string name="theme_duplicate">Already installed · No changes</string>
+    <string name="theme_replace">Replace installed version?</string>
+    <string name="theme_replace_prompt">This package is older or has different content at the same version. The current version will be kept for recovery.</string>
 </resources>

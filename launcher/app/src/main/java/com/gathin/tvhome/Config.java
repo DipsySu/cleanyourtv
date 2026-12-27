@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The launcher's settings: the values in res/values/config.xml, with an optional overlay read from
@@ -122,6 +123,8 @@ final class Config {
      * invalid values keep the historical shuffle so existing themes rotate exactly as before.
      */
     final String wallpaperOrder;
+    /** Optional local-time groups for a rotating wallpaper collection. Empty retains the historical rotation. */
+    final Map<String, Set<String>> wallpaperMoods;
     /** Whether the overlay file was present and parsed. */
     final boolean overlayApplied;
     /** Festive skin from a theme (festival, festival_until, greeting, accent_color); {@link Festival#NONE} if none. */
@@ -174,7 +177,7 @@ final class Config {
                    boolean shamsiDate, String greetingName, boolean moduleCards, boolean reducedMotion, boolean dockTitle, boolean dockRow, boolean reorderButton, boolean showNetworkPill, boolean iconOnlyButtons, boolean libraryButton, int wifiLabelWidth, boolean alwaysShowNames, boolean wallpaperTrueColor, String vpnApp,
                    boolean showHomeSettingsShortcut, boolean showStats, boolean appLibrary, int backgroundColor, int skyIntensity,
                    int[] settingsKeycodes, boolean settingsKeyPanel, boolean wallpaperEnabled, File wallpaper, List<File> wallpapers,
-                   int wallpaperRotationMinutes, int wallpaperDim, String wallpaperOrder, boolean overlayApplied,
+                   int wallpaperRotationMinutes, int wallpaperDim, String wallpaperOrder, Map<String, Set<String>> wallpaperMoods, boolean overlayApplied,
                    Festival festival, int[] inputKeycodes, List<String> appKeys,
                    List<RaceWeekend.Race> raceCalendar, boolean cinematicHome, boolean ambientGlow, int homeIdleClockMinutes,
                    String headerStyle, Map<String, String> wallpaperNames, Map<String, String> wallpaperCoins,
@@ -225,6 +228,7 @@ final class Config {
         this.wallpaperRotationMinutes = wallpaperRotationMinutes;
         this.wallpaperDim = wallpaperDim;
         this.wallpaperOrder = wallpaperOrder;
+        this.wallpaperMoods = Collections.unmodifiableMap(wallpaperMoods);
         this.overlayApplied = overlayApplied;
         this.festival = festival;
         this.raceCalendar = Collections.unmodifiableList(raceCalendar);
@@ -250,6 +254,25 @@ final class Config {
     }
 
     static Config load(Context ctx) {
+        return resolve(ctx, ThemeStore.snapshot(ctx), true, true);
+    }
+
+    /**
+     * Resolves a package for the settings preview without activating it or updating stored choices. The currently
+     * active entry may show the user's fixed or disabled wallpaper. A different entry keeps global layout choices
+     * but shows its own theme wallpaper, which makes the preview useful before activation.
+     */
+    static Config preview(Context ctx, ThemeStore.Entry entry) throws IOException {
+        ThemeStore.Snapshot snapshot = ThemeStore.preview(ctx, entry);
+        // An older installed version of the active id is still a different preview: it must not inherit
+        // the active version's fixed/disabled wallpaper choice.
+        boolean active = entry != null && entry.id.equals(ThemeStore.activeId(ctx))
+                && entry.directory != null && entry.directory.equals(ThemeStore.activeDir(ctx));
+        return resolve(ctx, snapshot, active, false);
+    }
+
+    private static Config resolve(Context ctx, ThemeStore.Snapshot theme, boolean honorWallpaperChoice,
+                                  boolean persistLegacyOverlay) {
         Resources res = ctx.getResources();
         List<String> dock = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.dock_apps)));
         boolean fillDock = res.getBoolean(R.bool.fill_dock);
@@ -298,6 +321,7 @@ final class Config {
         List<String> wallpaperNames = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.wallpaper_names)));
         List<String> wallpaperCoins = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.wallpaper_coins)));
         List<String> wallpaperTints = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.wallpaper_tints)));
+        JSONObject wallpaperMoodsJson = null;
         // The APK has no font of its own for the clock: only a theme names one, so the default is none.
         String clockFont = "";
         List<String> clockFontAxes = new ArrayList<>();
@@ -306,8 +330,8 @@ final class Config {
         File legacyDir = dir(ctx);
         File legacyFile = legacyDir != null ? new File(legacyDir, FILE_NAME) : null;
         boolean mounted = Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
-        JSONObject json = readOverlay(ctx, legacyFile, mounted);
-        ThemeStore.Snapshot theme = ThemeStore.snapshot(ctx);
+        JSONObject json = persistLegacyOverlay ? readOverlay(ctx, legacyFile, mounted)
+                : read(mounted ? legacyFile : new File(ctx.getFilesDir(), FILE_NAME));
         JSONObject packageOverlay = theme.overlay;
         File dir = theme.directory;
         File file = dir != null ? new File(dir, FILE_NAME) : null;
@@ -364,6 +388,7 @@ final class Config {
             wallpaperNames = stringList(json, "wallpaper_names", wallpaperNames);
             wallpaperCoins = stringList(json, "wallpaper_coins", wallpaperCoins);
             wallpaperTints = stringList(json, "wallpaper_tints", wallpaperTints);
+            wallpaperMoodsJson = json.optJSONObject("wallpaper_moods");
             // A clock font lives in a pack's fonts/ folder, so only the active pack names one: the legacy layer sits
             // on external storage, where theme.sh puts no fonts, and must not leak its keys into a pack without them.
             if (packageOverlay != null && packageOverlay.has("clock_font"))
@@ -375,7 +400,7 @@ final class Config {
         // to the launcher until the user explicitly chooses Follow theme.
         SharedPreferences choices = ctx.getSharedPreferences(SETTINGS_NAME, Context.MODE_PRIVATE);
         // Unmounted storage looks like a theme reset; compare only once the file is readable.
-        if (mounted || packageOverlay != null) syncThemeChoices(choices, dir, file, themeIdentity);
+        if (persistLegacyOverlay && (mounted || packageOverlay != null)) syncThemeChoices(choices, dir, file, themeIdentity);
         int chosenColumns = choices.getInt("columns", columns);
         if (chosenColumns >= 4 && chosenColumns <= 7) columns = chosenColumns;
         int chosenRows = choices.getInt(ROWS_BELOW_DOCK_KEY, rowsBelow);
@@ -394,17 +419,19 @@ final class Config {
         // An unknown order must not silently change how an existing collection rotates.
         if (!WallpaperRotation.validOrder(wallpaperOrder)) wallpaperOrder = WallpaperRotation.ORDER_SHUFFLE;
         List<File> wallpapers = new ArrayList<>();
-        if (rotationMinutes > 0 && dir != null && wallpaperEnabled) {
+        if ((rotationMinutes > 0 || wallpaperMoodsJson != null) && dir != null && wallpaperEnabled) {
             wallpapers.addAll(WallpaperRotation.images(new File(dir, "wallpapers")));
         }
         if (wallpapers.isEmpty() && wallpaper != null) wallpapers.add(wallpaper);
+        Map<String, Set<String>> wallpaperMoods = WallpaperMood.parse(wallpaperMoodsJson, wallpapers);
         // An on-TV wallpaper pick overrides the theme: a filename from the wallpapers/
         // collection, or "none". Unset means the theme decides (off by default).
-        String wallpaperChoice = choices.getString(WALLPAPER_CHOICE_KEY, null);
+        String wallpaperChoice = honorWallpaperChoice ? choices.getString(WALLPAPER_CHOICE_KEY, null) : null;
         if ("none".equals(wallpaperChoice)) {
             wallpapers.clear();
             wallpaper = null;
             wallpaperEnabled = false;
+            wallpaperMoods = Collections.emptyMap();
         } else if (wallpaperChoice != null && dir != null) {
             File picked = WallpaperRotation.find(
                     WallpaperRotation.images(new File(dir, "wallpapers")), wallpaperChoice);
@@ -415,6 +442,7 @@ final class Config {
                 wallpapers.add(picked);
                 wallpaper = picked;
                 wallpaperEnabled = true;
+                wallpaperMoods = Collections.emptyMap();
             }
         }
         // A festive skin comes only from a theme; config.xml has no festival.
@@ -428,7 +456,7 @@ final class Config {
                 Math.max(0, rowsBelow), animations, advancedEffects,
                 shamsi, greetingName, moduleCards, reducedMotion, dockTitle, dockRow, reorderButton, showNetworkPill, iconOnlyButtons, libraryButton, wifiLabelWidth, alwaysShowNames, wallpaperTrueColor, vpn, homeSettings, showStats, library, background,
                 Math.max(0, Math.min(100, skyIntensity)), settingsKeycodes, settingsKeyPanel, wallpaperEnabled, wallpaper,
-                wallpapers, rotationMinutes, wallpaperDim, wallpaperOrder, applied,
+                wallpapers, rotationMinutes, wallpaperDim, wallpaperOrder, wallpaperMoods, applied,
                 festival, inputKeycodes, appKeys, json == null ? Collections.emptyList() : raceCalendar(json), cinematic, ambientGlow,
                 Math.max(0, idleClockMinutes),
                 // An unknown style is the default one, whichever layer named it.

@@ -69,13 +69,13 @@ final class OdysseyHeader {
      * by the difference, so the pills (aligned to its bottom) and the grid under it stay exactly where the default
      * header has them.
      */
-    static void applyHeader(Activity activity, Drawable coin, Typeface clockFont) {
-        Resources res = activity.getResources();
+    static void applyHeader(View root, Drawable coin, Typeface clockFont) {
+        Resources res = root.getResources();
         float dp = res.getDisplayMetrics().density;
-        View block = activity.findViewById(R.id.leftBlock);
+        View block = root.findViewById(R.id.leftBlock);
         int before = naturalHeight(block);
 
-        TextView greeting = activity.findViewById(R.id.greeting);
+        TextView greeting = root.findViewById(R.id.greeting);
         greeting.setAllCaps(false);   // a kingdom keeps the case the theme wrote it in
         greeting.setTypeface(Typeface.DEFAULT_BOLD);
         greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
@@ -101,7 +101,7 @@ final class OdysseyHeader {
         // wide instance and the letter spacing keep the digits 7 to 10 px apart, so each keeps its own outline. Formats
         // (12 or 24 hours) stay those of the layout. The date pill below sits on these digits' descent, measured after
         // the font is set, so another font moves it with the digits.
-        OutlineTextClock clock = activity.findViewById(R.id.clock);
+        OutlineTextClock clock = root.findViewById(R.id.clock);
         clock.setTypeface(clockFont != null ? clockFont : Typeface.DEFAULT_BOLD);
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, CLOCK_SP);
         clock.setLetterSpacing(0.03f);
@@ -114,7 +114,7 @@ final class OdysseyHeader {
         Paint.FontMetricsInt digits = clock.getPaint().getFontMetricsInt();
 
         // AM/PM (下午): bold white with a thinner outline, on the clock's baseline instead of the row's bottom.
-        OutlineTextClock ampm = activity.findViewById(R.id.ampm);
+        OutlineTextClock ampm = root.findViewById(R.id.ampm);
         ampm.setTypeface(Typeface.DEFAULT_BOLD);
         ampm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         ampm.setLetterSpacing(0.02f);
@@ -129,7 +129,7 @@ final class OdysseyHeader {
         ampm.setLayoutParams(ampmParams);   // resolves the start margin again
 
         // The thin divider gives way to a gap the same in both layouts (it stays as a spacer, unseen).
-        View divider = activity.findViewById(R.id.clockDivider);
+        View divider = root.findViewById(R.id.clockDivider);
         divider.setVisibility(View.INVISIBLE);
         ViewGroup.MarginLayoutParams dividerParams = (ViewGroup.MarginLayoutParams) divider.getLayoutParams();
         dividerParams.setMarginStart(Math.round(5 * dp));
@@ -137,7 +137,7 @@ final class OdysseyHeader {
         divider.setLayoutParams(dividerParams);
 
         // The date in a purple pill whose bottom sits on the clock's baseline.
-        TextView date = activity.findViewById(R.id.date);
+        TextView date = root.findViewById(R.id.date);
         date.setBackgroundResource(R.drawable.odyssey_date_bg);
         date.setTypeface(Typeface.DEFAULT_BOLD);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -215,18 +215,18 @@ final class OdysseyHeader {
      * glyph on blue, a dark gear on gold for Settings, and the white glyph on slate for Reorder and the library. Call it
      * after makeIconOnly, so a round pill centres its badge; a festival's icons then replace the badges.
      */
-    static void applyPills(Activity activity) {
+    static void applyPills(View root) {
         ColorStateList gold = new ColorStateList(
                 new int[][]{{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
                 new int[]{GOLD_ON_GOLD, GOLD_ON_GOLD, GOLD});
-        pill(activity.findViewById(R.id.btnInputs),
-                badge(activity, R.drawable.ic_odyssey_eyes, ColorStateList.valueOf(RED), 0, EYES_DP));
-        pill(activity.findViewById(R.id.btnWifi), networkBadge(activity, R.drawable.ic_wifi));
-        pill(activity.findViewById(R.id.btnSettings), badge(activity, R.drawable.ic_settings, gold, INK, GLYPH_DP));
-        pill(activity.findViewById(R.id.btnReorder),
-                badge(activity, R.drawable.ic_swap_vert, ColorStateList.valueOf(SLATE), Color.WHITE, GLYPH_DP));
-        pill(activity.findViewById(R.id.btnLibraryTop),
-                badge(activity, R.drawable.ic_apps, ColorStateList.valueOf(SLATE), Color.WHITE, GLYPH_DP));
+        pill(root.findViewById(R.id.btnInputs),
+                badge(root.getContext(), R.drawable.ic_odyssey_eyes, ColorStateList.valueOf(RED), 0, EYES_DP));
+        pill(root.findViewById(R.id.btnWifi), networkBadge(root.getContext(), R.drawable.ic_wifi));
+        pill(root.findViewById(R.id.btnSettings), badge(root.getContext(), R.drawable.ic_settings, gold, INK, GLYPH_DP));
+        pill(root.findViewById(R.id.btnReorder),
+                badge(root.getContext(), R.drawable.ic_swap_vert, ColorStateList.valueOf(SLATE), Color.WHITE, GLYPH_DP));
+        pill(root.findViewById(R.id.btnLibraryTop),
+                badge(root.getContext(), R.drawable.ic_apps, ColorStateList.valueOf(SLATE), Color.WHITE, GLYPH_DP));
     }
 
     /** The network pill's badge for {@code glyph} (ic_wifi or ic_ethernet, as updateWifiLabel picks): white on blue. */

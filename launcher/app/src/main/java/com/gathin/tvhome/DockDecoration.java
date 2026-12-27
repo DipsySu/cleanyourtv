@@ -90,7 +90,13 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final Paint edge;
     private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** The optional wallpaper-derived material for themes that opt into a visibly frosted dock. */
-    private final WallpaperPlayer frostSource;
+    interface FrostSource {
+        Bitmap frostedCurrent();
+        default Bitmap frostedIncoming() { return null; }
+        default float frostedProgress() { return 1f; }
+    }
+
+    private final FrostSource frostSource;
     private final View wallpaperRoot;
     private final Paint frost = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint glassMaterial = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -115,7 +121,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
      * @param names       the dock tiles show their names, so the band reaches down over them.
      */
     DockDecoration(int dockSize, float density, boolean translucent, boolean names, boolean evenPadding,
-                   WallpaperPlayer frostSource, View wallpaperRoot) {
+                   FrostSource frostSource, View wallpaperRoot) {
         this.dockSize = dockSize;
         this.density = density;
         this.translucent = translucent;
@@ -296,8 +302,17 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             incomingFrostShader = incoming == null ? null
                     : new BitmapShader(incoming, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         }
-        wallpaperRoot.getLocationOnScreen(rootLocation);
-        parent.getLocationOnScreen(parentLocation);
+        if (parent.isAttachedToWindow()) {
+            wallpaperRoot.getLocationOnScreen(rootLocation);
+            parent.getLocationOnScreen(parentLocation);
+        } else {
+            // A detached preview has no screen coordinates. Accumulate the grid offset within Home.
+            parentLocation[0] = parentLocation[1] = 0;
+            for (View v = parent; v != wallpaperRoot && v.getParent() instanceof View; v = (View) v.getParent()) {
+                parentLocation[0] += v.getLeft();
+                parentLocation[1] += v.getTop();
+            }
+        }
         float rootLeft = rootLocation[0] - parentLocation[0] - rect.left;
         float rootTop = rootLocation[1] - parentLocation[1] - rect.top;
         updateFrostMatrix(currentFrostShader, current, rootLeft, rootTop);

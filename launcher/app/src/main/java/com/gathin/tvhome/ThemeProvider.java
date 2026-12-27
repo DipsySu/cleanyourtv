@@ -93,16 +93,32 @@ public class ThemeProvider extends ContentProvider {
                 for (ThemeStore.Entry entry : ThemeStore.list(getContext())) {
                     org.json.JSONObject item = new org.json.JSONObject();
                     item.put("id", entry.id); item.put("name", entry.name); item.put("version", entry.version);
+                    ThemeStore.Entry previous = ThemeStore.previous(getContext(), entry.id);
+                    item.put("previousVersion", previous == null ? org.json.JSONObject.NULL : previous.version);
                     item.put("active", entry.id.equals(active)); list.put(item);
                 }
                 out.putString("themes", list.toString()); out.putBoolean("ok", true);
-            } else if ("importTheme".equals(method)) {
+            } else if ("importTheme".equals(method) || "importThemeForce".equals(method)) {
                 File zip = new File(new File(getContext().getFilesDir(), "theme-pack-inbox"), INCOMING);
-                ThemeStore.Entry entry = ThemeStore.importZip(getContext(), new java.io.ByteArrayInputStream(readStableIncoming(zip)));
-                out.putBoolean("ok", true); out.putString("id", entry.id); out.putString("name", entry.name);
-                notifyThemeChanged();
+                ThemeStore.Entry entry = ThemeStore.importZip(getContext(),
+                        new java.io.ByteArrayInputStream(readStableIncoming(zip)), "importThemeForce".equals(method));
+                out.putBoolean("ok", true);
+                out.putString("id", entry.id);
+                out.putString("name", entry.name);
+                out.putBoolean("duplicate", entry.duplicate);
+                out.putBoolean("active", entry.id.equals(ThemeStore.activeId(getContext())));
+                if (!entry.duplicate) notifyThemeChanged();
             } else if ("activateTheme".equals(method)) {
                 ThemeStore.activate(getContext(), arg);
+                out.putBoolean("ok", true); out.putString("id", arg);
+                notifyThemeChanged();
+            } else if ("rollbackTheme".equals(method)) {
+                ThemeStore.rollback(getContext(), arg);
+                out.putBoolean("ok", true); out.putString("id", arg);
+                out.putBoolean("active", arg != null && arg.equals(ThemeStore.activeId(getContext())));
+                notifyThemeChanged();
+            } else if ("deleteTheme".equals(method)) {
+                ThemeStore.remove(getContext(), arg);
                 out.putBoolean("ok", true); out.putString("id", arg);
                 notifyThemeChanged();
             } else {

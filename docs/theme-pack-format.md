@@ -62,6 +62,22 @@ Every value must be exactly `icons/<image>`, with no `#` suffix and no subfolder
 
 Launcher builds from before `fonts/`, `icons/`, `clock_font` and `clock_font_axes` were added reject a package that uses any of them. Update the launcher before you import such a package.
 
+## Scheduled wallpaper groups
+
+An optional `wallpaper_moods` object groups filenames under `wallpapers/`. A group must be a nonempty array of distinct, existing image filenames. Images can be shared across groups. Use at least one of the following three keys.
+
+```json
+{"wallpaper_moods":{"morning":["01-tidal.jpg"],"evening":["03-amber.jpg"],"night":["02-violet.jpg"]}}
+```
+
+The launcher uses local time. Morning runs from sunrise to noon, evening from noon to 30 minutes after sunset, and night covers the rest of the day. Without configured coordinates or a usable sunrise and sunset, the fallback boundaries are 07:00, 12:00 and 19:00. An omitted or unavailable group falls back to the full collection. `wallpaper_rotation_minutes` controls rotation within a group. A zero or absent interval still allows group changes. Choosing a fixed wallpaper or turning wallpapers off takes precedence. Older launchers reject this key.
+
+## Preview and versions
+
+Focus a theme in settings for a read-only preview using installed apps and saved layout choices. Left and right sample the time periods without changing the system clock or applying the theme. Press OK to apply or hold OK to manage versions.
+
+Each ID keeps its current package and one previous package. An identical import does nothing. An upgrade keeps the previous version for rollback. Changed packages with the same version and downgrades require confirmation or an explicit `install --replace`. Rollback swaps the two saved packages. Only inactive external themes can be deleted. Removing one deletes both versions.
+
 ## Tool
 
 Use the local tool from the repository root:
@@ -72,6 +88,9 @@ python3 tools/theme_pack.py inspect dist/animal-island.zip
 TV_HOST=192.168.1.50 python3 tools/theme_pack.py install dist/animal-island.zip --package com.ts.launcher
 TV_HOST=192.168.1.50 python3 tools/theme_pack.py list --package com.ts.launcher
 TV_HOST=192.168.1.50 python3 tools/theme_pack.py activate animal-island --package com.ts.launcher
+TV_HOST=192.168.1.50 python3 tools/theme_pack.py rollback animal-island --package com.ts.launcher
+# Only for an inactive package you want to delete
+# TV_HOST=192.168.1.50 python3 tools/theme_pack.py remove animal-island --yes --package com.ts.launcher
 ```
 
 Add `--activate` to `install` to switch immediately after a successful import. The ZIP is fully checked before the tool connects to the TV. Installation uses the launcher's protected content provider and removes its temporary `/data/local/tmp` upload when it finishes.

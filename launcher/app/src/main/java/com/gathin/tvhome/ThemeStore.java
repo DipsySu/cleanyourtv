@@ -35,14 +35,36 @@ final class ThemeStore {
             "wallpaper_dim", "wallpaper_names", "wallpaper_coins", "wallpaper_tints", "app_banners", "columns",
             "dock_columns", "rows_below_dock", "dock_opacity", "dock_glass", "dock_title", "dock_row",
             "dock_even_padding", "ambient_glow", "app_glow", "cinematic_home", "sky_intensity", "focus_overshoot",
-            "always_show_names", "reduced_motion", "wallpaper_true_color", "clock_font", "clock_font_axes")));
+            "always_show_names", "reduced_motion", "wallpaper_true_color", "clock_font", "clock_font_axes",
+            "wallpaper_moods")));
 
     static final class Entry {
         final String id, name;
         final int version;
         final File directory;
+        /** True only when an import found unchanged installed files and did not write state. */
+        final boolean duplicate;
         Entry(String id, String name, int version, File directory) {
+            this(id, name, version, directory, false);
+        }
+        Entry(String id, String name, int version, File directory, boolean duplicate) {
             this.id = id; this.name = name; this.version = version; this.directory = directory;
+            this.duplicate = duplicate;
+        }
+    }
+
+    /** A caller asked to replace or restore a theme version before confirming that operation. */
+    static final class Conflict extends IOException {
+        final String digest;
+        final Entry installed;
+        final int incomingVersion;
+
+        Conflict(String message) { this(message, null, null, 0); }
+        Conflict(String message, String digest, Entry installed, int incomingVersion) {
+            super(message);
+            this.digest = digest;
+            this.installed = installed;
+            this.incomingVersion = incomingVersion;
         }
     }
 
@@ -66,7 +88,7 @@ final class ThemeStore {
             File[] ids = root.listFiles(File::isDirectory);
             if (ids != null) for (File idDir : ids) {
                 String published = prefs(context).getString("latest." + idDir.getName(), null);
-                Entry entry = publishedEntry(idDir, published);
+                Entry entry = entryAt(idDir, published);
                 if (entry != null) entries.add(entry);
             }
             entries.subList(1, entries.size()).sort(Comparator.comparing(e -> e.name));
@@ -80,7 +102,7 @@ final class ThemeStore {
         synchronized (LOCK) {
             String active = activeId(context);
             if (LEGACY.equals(active)) return Config.dir(context);
-            Entry entry = publishedEntry(new File(root(context), active), prefs(context).getString("latest." + active, null));
+            Entry entry = entryAt(new File(root(context), active), prefs(context).getString("latest." + active, null));
             return entry == null ? Config.dir(context) : entry.directory;
         }
     }
@@ -98,7 +120,7 @@ final class ThemeStore {
             currentRevision = revision(context);
             if (LEGACY.equals(active)) { directory = Config.dir(context); available = true; }
             else {
-                Entry entry = publishedEntry(new File(root(context), active), prefs(context).getString("latest." + active, null));
+                Entry entry = entryAt(new File(root(context), active), prefs(context).getString("latest." + active, null));
                 directory = entry == null ? Config.dir(context) : entry.directory;
                 available = entry != null;
             }
@@ -120,8 +142,25 @@ final class ThemeStore {
         return snapshot(context).overlay;
     }
 
-    private static Entry publishedEntry(File idDir, String published) {
-        if (published == null || published.isEmpty() || published.indexOf('/') >= 0 || published.indexOf('\\') >= 0) return null;
+    /** Reads one installed theme without changing the active theme or any user preference. */
+    static Snapshot preview(Context context, Entry entry) throws IOException {
+        if (entry == null) throw new IOException("theme is required");
+        if (LEGACY.equals(entry.id)) return new Snapshot(Config.dir(context), null, LEGACY + "@preview", revision(context));
+        synchronized (LOCK) {
+            File idDir = new File(root(context), entry.id);
+            Entry installed = entryAt(idDir, entry.directory == null ? null : entry.directory.getName());
+            if (installed == null || !sameEntry(entry, installed)) throw new Conflict("theme preview is stale");
+            JSONObject overlay = readJson(new File(installed.directory, "config.json"));
+            validateConfig(overlay, installed.directory);
+            // Installed directory names are immutable publish tokens. Reading a preview must not hash every
+            // wallpaper while the launcher holds the store lock.
+            return new Snapshot(installed.directory, overlay, installed.id + "@" + installed.directory.getName(),
+                    revision(context));
+        }
+    }
+
+    private static Entry entryAt(File idDir, String published) {
+        if (!safeDirectoryName(published)) return null;
         File candidate = new File(idDir, published);
         try {
             ThemePackage.Manifest manifest = manifest(candidate);
@@ -132,6 +171,19 @@ final class ThemeStore {
     }
 
     static Entry importZip(Context context, InputStream stream) throws IOException {
+        return importZip(context, stream, false);
+    }
+
+    /**
+     * Imports a portable package. A newer version publishes automatically. Replacing a changed
+     * same-or-older version requires {@code replace}, so a file picker cannot silently undo a theme.
+     */
+    static Entry importZip(Context context, InputStream stream, boolean replace) throws IOException {
+        return importZip(context, stream, replace, null);
+    }
+
+    /** The document picker confirms a specific source and target. CLI --replace is an explicit one-shot request. */
+    static Entry importZip(Context context, InputStream stream, boolean replace, Conflict confirmed) throws IOException {
         File root = root(context);
         if (!root.isDirectory() && !root.mkdirs() && !root.isDirectory()) throw new IOException("cannot create theme store");
         File staging = new File(root, ".incoming-" + UUID.randomUUID());
@@ -142,31 +194,97 @@ final class ThemeStore {
             // ZIP reads and image decoding are intentionally outside LOCK: another caller can list/activate safely.
             ThemePackage.Manifest manifest = ThemePackage.extract(stream, staging);
             validateConfig(readJson(new File(staging, "config.json")), staging);
+            String incomingDigest = ThemeVersionStore.digest(staging);
             synchronized (LOCK) {
                 File idDir = new File(root, manifest.id);
                 if (!idDir.isDirectory() && !idDir.mkdirs()) throw new IOException("cannot create theme directory");
+                SharedPreferences state = prefs(context);
+                Entry current = entryAt(idDir, state.getString(latestKey(manifest.id), null));
+                Entry prior = entryAt(idDir, state.getString(previousKey(manifest.id), null));
+                if (confirmed != null && (!incomingDigest.equals(confirmed.digest)
+                        || !sameEntry(current, confirmed.installed))) {
+                    throw new IOException("theme changed while awaiting confirmation");
+                }
+                // A changed manifest version changes the digest, so no file scan is needed for other versions.
+                Entry same = findDigest(current, prior, incomingDigest, manifest.version);
+                if (same != null && sameEntry(same, current))
+                    return new Entry(same.id, same.name, same.version, same.directory, true);
+                if (current != null && manifest.version <= current.version && !replace && confirmed == null) {
+                    throw new Conflict(manifest.version == current.version
+                            ? "theme version already exists with different content"
+                            : "theme version is older than the installed version", incomingDigest, current, manifest.version);
+                }
+                if (same != null) {
+                    publishPointers(context, state, manifest.id, same.directory.getName(),
+                            current == null ? null : current.directory.getName());
+                    prune(idDir, same.directory.getName(), current == null ? null : current.directory.getName());
+                    return same;
+                }
                 installed = new File(idDir, manifest.version + "-" + UUID.randomUUID());
                 if (!staging.renameTo(installed)) throw new IOException("cannot install theme package");
                 staging = null;
                 Entry entry = new Entry(manifest.id, manifest.name, manifest.version, installed);
-                SharedPreferences state = prefs(context);
-                String latestKey = "latest." + manifest.id;
-                String priorLatest = state.getString(latestKey, null);
-                long priorRevision = state.getLong(REVISION, 0L);
-                SharedPreferences.Editor stateEdit = state.edit().putString("latest." + manifest.id, installed.getName());
-                if (manifest.id.equals(activeId(context))) stateEdit.putLong(REVISION, priorRevision + 1L);
-                if (!stateEdit.commit()) {
-                    SharedPreferences.Editor undo = state.edit().putLong(REVISION, priorRevision);
-                    if (priorLatest == null) undo.remove(latestKey); else undo.putString(latestKey, priorLatest);
-                    undo.commit();
-                    throw new IOException("could not publish theme package");
-                }
+                publishPointers(context, state, manifest.id, installed.getName(),
+                        current == null ? null : current.directory.getName());
                 published = true;
+                prune(idDir, installed.getName(), current == null ? null : current.directory.getName());
                 return entry;
             }
         } finally {
             if (staging != null) deleteTree(staging);
             if (!published && installed != null) deleteTree(installed);
+        }
+    }
+
+    static Entry previous(Context context, String id) {
+        if (!validId(id)) return null;
+        synchronized (LOCK) {
+            return entryAt(new File(root(context), id), prefs(context).getString(previousKey(id), null));
+        }
+    }
+
+    static void rollback(Context context, String id) throws IOException {
+        if (!validId(id)) throw new IOException("theme is required");
+        synchronized (LOCK) {
+            File idDir = new File(root(context), id);
+            Entry current = entryAt(idDir, prefs(context).getString(latestKey(id), null));
+            rollback(context, current);
+        }
+    }
+
+    /** Restores the previous version only if the caller still refers to today's current version. */
+    static void rollback(Context context, Entry expected) throws IOException {
+        if (expected == null || !validId(expected.id)) throw new IOException("theme is required");
+        synchronized (LOCK) {
+            File idDir = new File(root(context), expected.id);
+            SharedPreferences state = prefs(context);
+            Entry current = entryAt(idDir, state.getString(latestKey(expected.id), null));
+            Entry prior = entryAt(idDir, state.getString(previousKey(expected.id), null));
+            if (!sameEntry(expected, current)) throw new Conflict("theme rollback is stale");
+            if (prior == null) throw new Conflict("theme has no previous version");
+            publishPointers(context, state, expected.id, prior.directory.getName(), current.directory.getName());
+        }
+    }
+
+    static void remove(Context context, String id) throws IOException {
+        if (!validId(id)) throw new IOException("theme cannot be removed");
+        synchronized (LOCK) {
+            Entry current = entryAt(new File(root(context), id), prefs(context).getString(latestKey(id), null));
+            remove(context, current);
+        }
+    }
+
+    /** Removes an inactive theme only when the UI is still referring to its latest version. */
+    static void remove(Context context, Entry expected) throws IOException {
+        if (expected == null || !validId(expected.id)) throw new IOException("theme cannot be removed");
+        synchronized (LOCK) {
+            if (expected.id.equals(activeId(context))) throw new Conflict("active theme cannot be removed");
+            File idDir = new File(root(context), expected.id);
+            SharedPreferences state = prefs(context);
+            Entry current = entryAt(idDir, state.getString(latestKey(expected.id), null));
+            if (!sameEntry(expected, current)) throw new Conflict("theme deletion is stale");
+            publishPointers(context, state, expected.id, null, null);
+            deleteTree(idDir);
         }
     }
 
@@ -195,6 +313,52 @@ final class ThemeStore {
 
     private static SharedPreferences prefs(Context context) { return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     private static File root(Context context) { return new File(context.getFilesDir(), ROOT); }
+    private static String latestKey(String id) { return "latest." + id; }
+    private static String previousKey(String id) { return "previous." + id; }
+    private static boolean validId(String id) {
+        return id != null && !LEGACY.equals(id) && id.matches("[a-z0-9][a-z0-9-]{0,47}");
+    }
+    private static boolean safeDirectoryName(String name) {
+        return name != null && !name.isEmpty() && name.indexOf('/') < 0 && name.indexOf('\\') < 0 && !name.equals(".") && !name.equals("..");
+    }
+    private static boolean sameEntry(Entry first, Entry second) {
+        if (first == null || second == null || !first.id.equals(second.id) || first.version != second.version) return false;
+        try { return first.directory.getCanonicalFile().equals(second.directory.getCanonicalFile()); }
+        catch (IOException invalid) { return false; }
+    }
+
+    private static Entry findDigest(Entry current, Entry previous, String digest, int version) {
+        for (Entry candidate : Arrays.asList(current, previous)) {
+            if (candidate == null || candidate.version != version) continue;
+            try {
+                if (digest.equals(ThemeVersionStore.digest(candidate.directory))) return candidate;
+            } catch (IOException ignored) {
+                // A damaged old folder is not a reason to reject a valid fresh package.
+            }
+        }
+        return null;
+    }
+
+    /** Publish or remove both pointers together. A failed commit also changes the in-memory map, so undo it. */
+    private static void publishPointers(Context context, SharedPreferences state, String id, String latest, String previous)
+            throws IOException {
+        String key = latestKey(id), history = previousKey(id);
+        String oldLatest = state.getString(key, null), oldPrevious = state.getString(history, null);
+        long before = state.getLong(REVISION, 0L);
+        SharedPreferences.Editor write = state.edit().putString(key, latest).putString(history, previous);
+        if (id.equals(activeId(context))) write.putLong(REVISION, before + 1L);
+        if (write.commit()) return;
+        state.edit().putString(key, oldLatest).putString(history, oldPrevious).putLong(REVISION, before).commit();
+        throw new IOException("could not publish theme version");
+    }
+
+    /** Current plus one fallback are enough for rollback and keep storage bounded after repeated imports. */
+    private static void prune(File idDir, String latest, String previous) {
+        for (File directory : ThemeVersionStore.directories(idDir)) {
+            String name = directory.getName();
+            if (!name.equals(latest) && (previous == null || !name.equals(previous))) deleteTree(directory);
+        }
+    }
 
     private static ThemePackage.Manifest manifest(File dir) throws IOException {
         File file = new File(dir, "manifest.json");
@@ -245,6 +409,7 @@ final class ThemeStore {
         if ("clock_font".equals(key)) return value instanceof String && validFont((String) value, directory);
         if ("clock_font_axes".equals(key)) return validAxes(value);
         if ("wallpaper_names".equals(key) || "wallpaper_tints".equals(key)) return value instanceof JSONArray || value instanceof JSONObject;
+        if ("wallpaper_moods".equals(key)) return WallpaperMood.valid(value, directory);
         if ("background_color".equals(key) || "header_style".equals(key) || "wallpaper_order".equals(key)) return value instanceof String;
         if ("wallpaper".equals(key) || "dock_glass".equals(key) || "dock_title".equals(key) || "dock_row".equals(key)
                 || "dock_even_padding".equals(key) || "ambient_glow".equals(key) || "app_glow".equals(key)
